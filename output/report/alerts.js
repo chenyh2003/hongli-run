@@ -5,7 +5,7 @@ const ALERT_CFG = {
   port5: 0.80, port1: 0.45, portDay: 2.50,
   stock5: 2.00, stock1: 1.20, stockDay: 5.00
 };
-let soundOn = false;
+let soundOn = true;
 let audioCtx = null;
 
 function alertTime() {
@@ -16,6 +16,7 @@ function beep(level) {
   if (!soundOn) return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const o = audioCtx.createOscillator();
     const g = audioCtx.createGain();
     o.type = 'sine';
@@ -123,8 +124,23 @@ function renderAlerts() {
   document.title = (ALERT_LOG.length ? '【预警】' : '') + '红利完全体 B 等权';
 }
 
-function toggleSound() {
-  soundOn = !soundOn;
+function syncSoundButton() {
   const b = document.getElementById('soundBtn');
   if (b) b.textContent = soundOn ? '声音：开' : '声音：关';
 }
+
+function unlockAudio() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) {}
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  syncSoundButton();
+}
+
+syncSoundButton();
+document.addEventListener('click', unlockAudio, {once: true});
+document.addEventListener('keydown', unlockAudio, {once: true});
