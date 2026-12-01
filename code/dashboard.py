@@ -133,6 +133,7 @@ function apply() {
     e4.className = 'c-cum ' + (cum > 0 ? 'up' : (cum < 0 ? 'down' : ''));
   }
   const cum = total - DATA.capital, pret = dayPnl / prevTotal * 100;
+  detectAlerts(pret, vals);
   document.getElementById('total').textContent = Math.round(total).toLocaleString();
   document.getElementById('mv').textContent = Math.round(mv).toLocaleString();
   document.getElementById('cash').textContent = Math.round(DATA.cash).toLocaleString();
@@ -159,7 +160,7 @@ function refresh() {
   s.onerror = () => { document.getElementById('st').textContent = '实时行情不可用，显示最近收盘估值 · 建仓日 ' + DATA.mwd; s.remove(); };
   document.head.appendChild(s);
 }
-refresh(); setInterval(refresh, 60000);
+refresh(); setInterval(refresh, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 """
 html = f"""<!doctype html><html><head><meta charset="utf-8"><title>红利完全体 B 等权</title>
@@ -172,6 +173,18 @@ table{{border-collapse:collapse;background:#fff;margin:8px 0}}
 td,th{{border:1px solid #ddd;padding:5px 9px;font-size:13px;text-align:right}}
 th{{background:#f2f2f2;text-align:center}} td:nth-child(-n+3){{text-align:left}} .up{{color:#c0392b}} .down{{color:#2c7fb8}}
 tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;margin:6px 0}}
+.alertbar{{padding:10px 14px;border-radius:8px;font-size:14px;font-weight:700;margin:12px 0 6px;border:1px solid #d8e2e8;background:#eef7f0;color:#1e7b4d}}
+.alertbar.warn{{background:#fff4e5;border-color:#f0c27a;color:#9a5b00}}
+.alertbar.danger{{background:#fff0ee;border-color:#e8a39a;color:#b03a2e}}
+.alerttools{{display:flex;align-items:center;gap:10px;margin:2px 0 8px;color:#777;font-size:11.5px}}
+#soundBtn{{border:1px solid #d8d8d0;background:#fff;border-radius:7px;padding:5px 10px;cursor:pointer;font-size:12px}}
+.alertlog{{max-height:150px;overflow:auto;margin:0 0 8px}}
+.alertrow{{display:flex;gap:10px;padding:4px 8px;border-bottom:1px solid #f0f0ea;font-size:12px}}
+.alertrow b{{color:#667085;font-weight:500;min-width:68px}}
+.alertrow span{{font-weight:700;min-width:70px}}
+.alertrow em{{font-style:normal;color:#425466}}
+.alertrow.warn em{{color:#9a5b00}}
+.alertrow.danger em{{color:#b03a2e}}
 </style></head><body>
 <h1>红利完全体 B 等权</h1>
 <div>建仓日：<b>{BASE_DATE}</b> ｜ 14只等权 ｜ 初始资金：{CAPITAL:,} 元 ｜ 仓位：100% ｜ 不再平衡</div>
@@ -184,11 +197,15 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 <div class="card"><span>今日盈亏</span><b id="pnl" class="{'up' if day_pnl.sum()>0 else 'down'}">{day_pnl.sum():+,.0f}</b></div>
 <div class="card"><span>今日收益率</span><b id="pret" class="{'up' if pret>0 else 'down'}">{pret:+.2f}%</b></div>
 </div>
+<div id="alertbar" class="alertbar calm">预警监控中 · 暂无快速异动</div>
+<div class="alerttools"><button id="soundBtn" onclick="toggleSound()">声音：关</button><span>监控：组合5分钟±0.8% / 个股5分钟±2% / 日内组合±2.5%</span></div>
+<div id="alertlog" class="alertlog"></div>
 <table><thead><tr><th>名称</th><th>代码</th><th>行业</th><th>目标%</th><th>当前%</th><th>Δ昨日</th><th>今日涨跌</th><th>今日贡献</th><th>价格</th><th>手数</th><th>市值(元)</th><th>累计盈亏</th></tr></thead>
 <tbody id="tb">{''.join(rows)}</tbody>
 <tfoot><tr><td colspan="3">合计（含现金）</td><td></td><td></td><td></td><td></td><td id="tcontrib">{pret:+.2f}%</td><td></td><td></td><td id="tmv">{value.sum():,.0f}</td><td id="tcum">{cum_pnl.sum():+,.0f}</td></tr></tfoot></table>
 <p style="color:#777">14只等权，目标权重各 7.14%；手数在 {BASE_DATE} 建仓日锁定（目标权重 × 100 万 ÷ 建仓价，向下取整到 100 股），之后不再平衡。</p>
 <p style="color:#777">当前% = 实时市值 ÷ 总资产；累计盈亏 = 市值 − 建仓成本；今日盈亏 = 股数 ×（现价 − 昨收）。数据源：腾讯实时行情。</p>
+<script src="alerts.js"></script>
 <script>const DATA = {json.dumps(DATA, ensure_ascii=False)};{JS}</script>
 </body></html>"""
 out = outdir("report") / "dashboard.html"
