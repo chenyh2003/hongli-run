@@ -20,28 +20,66 @@ tfoot td{background:#f7f7f7;font-weight:bold} #st{color:#777;font-size:12px;marg
 .alertrow em{font-style:normal;color:#425466}
 .alertrow.warn em{color:#9a5b00}
 .alertrow.danger em{color:#b03a2e}
+.main-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,.85fr);gap:16px;align-items:start;margin-top:8px}
+.left-panel{min-width:0;overflow-x:auto}
+.left-panel table{min-width:860px;margin-top:0}
+.chart-panel{display:flex;flex-direction:column;gap:12px;position:sticky;top:16px}
+.chart-card{background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:12px}
+.chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px}
+.chart-head h2{font-size:14px;margin:0}
+.chart-head span{font-size:12px;color:#777;white-space:nowrap}
+.chart-wrap{position:relative;height:220px;width:100%}
+.chart-wrap canvas{display:block;width:100%;height:100%}
+.chart-tip{position:absolute;display:none;background:rgba(255,255,255,.96);border:1px solid #ddd;border-radius:6px;padding:5px 7px;font-size:11px;line-height:1.5;color:#333;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.08);white-space:nowrap;z-index:2}
+.stock-chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 6px;max-height:96px;overflow:auto}
+.stock-chip{border:1px solid #ddd;background:#fafafa;border-radius:10px;padding:2px 7px;font-size:11px;cursor:pointer;color:#555;font-family:inherit}
+.stock-chip.on{font-weight:700}
+.stock-legend{font-size:11px;color:#555;line-height:1.6;min-height:16px;margin-bottom:2px}
+.chart-note{font-size:11px;color:#888;line-height:1.5;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px}
+@media(max-width:1100px){.main-grid{grid-template-columns:1fr}.chart-panel{position:static;display:grid;grid-template-columns:1fr 1fr}.chart-note{grid-column:1 / -1}}
+@media(max-width:760px){.chart-panel{grid-template-columns:1fr}.chart-note{grid-column:auto}}
 </style></head><body>
 <h1>红利完全体 B 等权</h1>
 <div>建仓日：<b>2026-10-08</b> ｜ 14只等权 ｜ 初始资金：1,000,000 元 ｜ 仓位：100% ｜ 不再平衡</div>
 <div id="st">建仓后持有不动；盘中只更新价格、市值、实际权重、盈亏</div>
 <div class="cards">
-<div class="card"><span>总资产</span><b id="total">1,061,696</b></div>
-<div class="card"><span>持仓市值</span><b id="mv">1,053,972</b></div>
+<div class="card"><span>总资产</span><b id="total">1,019,574</b></div>
+<div class="card"><span>持仓市值</span><b id="mv">1,011,850</b></div>
 <div class="card"><span>现金</span><b id="cash">7,724</b></div>
-<div class="card"><span>累计盈亏</span><b id="cum" class="up">+61,696</b></div>
-<div class="card"><span>今日盈亏</span><b id="pnl" class="down">-13,901</b></div>
-<div class="card"><span>今日收益率</span><b id="pret" class="down">-1.29%</b></div>
+<div class="card"><span>累计盈亏</span><b id="cum" class="up">+19,574</b></div>
+<div class="card"><span>今日盈亏</span><b id="pnl" class="up">+2,977</b></div>
+<div class="card"><span>今日收益率</span><b id="pret" class="up">+0.29%</b></div>
 </div>
 <div id="alertbar" class="alertbar calm">预警监控中 · 暂无快速异动</div>
 <div class="alerttools"><button id="soundBtn" onclick="toggleSound()">声音：关</button><span>监控：组合5分钟±0.8% / 个股5分钟±2% / 日内组合±2.5%</span></div>
 <div id="alertlog" class="alertlog"></div>
+<div class="main-grid">
+<div class="left-panel">
 <table><thead><tr><th>名称</th><th>代码</th><th>行业</th><th>目标%</th><th>当前%</th><th>Δ昨日</th><th>今日涨跌</th><th>今日贡献</th><th>价格</th><th>手数</th><th>市值(元)</th><th>累计盈亏</th></tr></thead>
-<tbody id="tb"><tr data-code='601328'><td>交通银行</td><td>601328</td><td>银行合并</td><td class='c-target'>7.14</td><td class='c-now'><b>7.74</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-2.59%</td><td class='c-contrib down'>-0.22%</td><td class='c-price'>9.03</td><td class='c-lots'>91</td><td class='c-value'>82,173</td><td class='c-cum up'>+10,920</td></tr><tr data-code='600350'><td>山东高速</td><td>600350</td><td>高速公路</td><td class='c-target'>7.14</td><td class='c-now'><b>7.47</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-1.46%</td><td class='c-contrib down'>-0.12%</td><td class='c-price'>11.49</td><td class='c-lots'>69</td><td class='c-value'>79,281</td><td class='c-cum up'>+8,487</td></tr><tr data-code='001872'><td>招商港口</td><td>001872</td><td>港口</td><td class='c-target'>7.14</td><td class='c-now'><b>7.37</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-1.71%</td><td class='c-contrib down'>-0.14%</td><td class='c-price'>26.99</td><td class='c-lots'>29</td><td class='c-value'>78,271</td><td class='c-cum up'>+6,902</td></tr><tr data-code='600674'><td>川投能源</td><td>600674</td><td>水力发电</td><td class='c-target'>7.14</td><td class='c-now'><b>7.28</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-1.34%</td><td class='c-contrib down'>-0.10%</td><td class='c-price'>18.40</td><td class='c-lots'>42</td><td class='c-value'>77,280</td><td class='c-cum up'>+6,258</td></tr><tr data-code='600377'><td>宁沪高速</td><td>600377</td><td>高速公路</td><td class='c-target'>7.14</td><td class='c-now'><b>7.24</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-2.27%</td><td class='c-contrib down'>-0.18%</td><td class='c-price'>14.23</td><td class='c-lots'>54</td><td class='c-value'>76,842</td><td class='c-cum up'>+5,616</td></tr><tr data-code='601857'><td>中国石油</td><td>601857</td><td>炼油化工</td><td class='c-target'>7.14</td><td class='c-now'><b>7.19</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-1.88%</td><td class='c-contrib down'>-0.15%</td><td class='c-price'>12.52</td><td class='c-lots'>61</td><td class='c-value'>76,372</td><td class='c-cum up'>+5,673</td></tr><tr data-code='601088'><td>中国神华</td><td>601088</td><td>动力煤</td><td class='c-target'>7.14</td><td class='c-now'><b>7.19</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-4.04%</td><td class='c-contrib down'>-0.32%</td><td class='c-price'>50.86</td><td class='c-lots'>15</td><td class='c-value'>76,290</td><td class='c-cum up'>+5,055</td></tr><tr data-code='601985'><td>中国核电</td><td>601985</td><td>核力发电</td><td class='c-target'>7.14</td><td class='c-now'><b>7.17</b></td><td class='c-dw'>+0.00</td><td class='c-ret up'>+0.10%</td><td class='c-contrib up'>+0.01%</td><td class='c-price'>9.88</td><td class='c-lots'>77</td><td class='c-value'>76,076</td><td class='c-cum up'>+5,467</td></tr><tr data-code='601818'><td>光大银行</td><td>601818</td><td>银行合并</td><td class='c-target'>7.14</td><td class='c-now'><b>7.14</b></td><td class='c-dw'>+0.00</td><td class='c-ret '>+0.00%</td><td class='c-contrib '>+0.00%</td><td class='c-price'>3.28</td><td class='c-lots'>231</td><td class='c-value'>75,768</td><td class='c-cum up'>+4,620</td></tr><tr data-code='601919'><td>中远海控</td><td>601919</td><td>航运</td><td class='c-target'>7.14</td><td class='c-now'><b>7.08</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-1.13%</td><td class='c-contrib down'>-0.09%</td><td class='c-price'>17.48</td><td class='c-lots'>43</td><td class='c-value'>75,164</td><td class='c-cum up'>+3,784</td></tr><tr data-code='600900'><td>长江电力</td><td>600900</td><td>水力发电</td><td class='c-target'>7.14</td><td class='c-now'><b>7.06</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-1.73%</td><td class='c-contrib down'>-0.13%</td><td class='c-price'>31.25</td><td class='c-lots'>24</td><td class='c-value'>75,000</td><td class='c-cum up'>+5,640</td></tr><tr data-code='003816'><td>中国广核</td><td>003816</td><td>核力发电</td><td class='c-target'>7.14</td><td class='c-now'><b>6.98</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-0.43%</td><td class='c-contrib down'>-0.03%</td><td class='c-price'>4.60</td><td class='c-lots'>161</td><td class='c-value'>74,060</td><td class='c-cum up'>+3,059</td></tr><tr data-code='601298'><td>青岛港</td><td>601298</td><td>港口</td><td class='c-target'>7.14</td><td class='c-now'><b>6.82</b></td><td class='c-dw'>+0.00</td><td class='c-ret up'>+1.49%</td><td class='c-contrib up'>+0.11%</td><td class='c-price'>10.20</td><td class='c-lots'>71</td><td class='c-value'>72,420</td><td class='c-cum up'>+1,065</td></tr><tr data-code='600188'><td>兖矿能源</td><td>600188</td><td>动力煤</td><td class='c-target'>7.14</td><td class='c-now'><b>5.55</b></td><td class='c-dw'>+0.00</td><td class='c-ret down'>-0.53%</td><td class='c-contrib down'>-0.03%</td><td class='c-price'>16.85</td><td class='c-lots'>35</td><td class='c-value'>58,975</td><td class='c-cum down'>-10,850</td></tr></tbody>
-<tfoot><tr><td colspan="3">合计（含现金）</td><td></td><td></td><td></td><td></td><td id="tcontrib">-1.29%</td><td></td><td></td><td id="tmv">1,053,972</td><td id="tcum">+61,696</td></tr></tfoot></table>
+<tbody id="tb"><tr data-code='600350'><td>山东高速</td><td>600350</td><td>高速公路</td><td class='c-target'>7.14</td><td class='c-now'><b>7.58</b></td><td class='c-dw'>+0.00</td><td class='c-ret up'>+0.54%</td><td class='c-contrib up'>+0.04%</td><td class='c-price'>11.20</td><td class='c-lots'>69</td><td class='c-value'>77,280</td><td class='c-cum up'>+6,486</td></tr><tr data-code='600377'><td>宁沪高速</td><td>600377</td><td>高速公路</td><td class='c-target'>7.14</td><td class='c-now'><b>7.38</b></td><td class='c-dw'>+0.00</td><td class='c-ret up'>+0.65%</td><td class='c-contrib up'>+0.05%</td><td class='c-price'>13.94</td><td class='c-lots'>54</td><td class='c-value'>75,276</td><td class='c-cum up'>+4,050</td></tr><tr data-code='601088'><td>中国神华</td><td>601088</td><td>动力煤</td><td class='c-target'>7.14</td><td class='c-now'><b>7.32</b></td><td class='c-dw'>+0.00</td><td class='c-ret up'>+1.61%</td><td class='c-contrib up'>+0.12%</td><td class='c-price'>49.75</td><td class='c-lots'>15</td><td class='c-value'>74,625</td><td class='c-cum up'>+3,390</td></tr><tr data-code='601818'><td>光大银行</td><td>601818</td><td>银行合并</td><td class='c-target'>7.14</td><td class='c-now'><b>7.20</b></td><td class='c-dw'>+0.00</td><td class='c-ret up'>+0.63%</td><td class='c-contrib up'>+0.05%</td><td class='c-price'>3.18</td><td class='c-lots'>231</td><td class='c-value'>73,458</td><td class='c-cum up'>+2,310</td></tr><tr data-code='601919'><td>中远海控</td><td>601919</td><td>航运</td><td class='c-target'>7.14</td><td class='c-now'><b>7.16</b></td><td class='c-dw'>+0.00</td><td class='c-ret up'>+0.59%</td><td class='c-contrib up'>+0.04%</td><td class='c-price'>16.98</td><td class='c-lots'>43</td><td class='c-value'>73,014</td><td class='c-cum up'>+1,634</td></tr><tr data-code='001872'><td>招商港口</td><td>001872</td><td>港口</td><td class='c-target'>7.14</td><td class='c-now'><b>7.00</b></td><td class='c-dw'>+0.00</td><td class='c-ret '>+0.00%</td><td class='c-contrib '>+0.00%</td><td class='c-price'>24.61</td><td class='c-lots'>29</td><td class='c-value'>71,369</td><td class='c-cum '>+0</td></tr><tr data-code='601298'><td>青岛港</td><td>601298</td><td>港口</td><td class='c-target'>7.14</td><td class='c-now'><b>7.00</b></td><td class='c-dw'>+0.00</td><td class='c-ret '>+0.00%</td><td class='c-contrib '>+0.00%</td><td class='c-price'>10.05</td><td class='c-lots'>71</td><td class='c-value'>71,355</td><td class='c-cum '>+0</td></tr><tr data-code='601328'><td>交通银行</td><td>601328</td><td>银行合并</td><td class='c-target'>7.14</td><td class='c-now'><b>6.99</b></td><td class='c-dw'>+0.00</td><td class='c-ret '>+0.00%</td><td class='c-contrib '>+0.00%</td><td class='c-price'>7.83</td><td class='c-lots'>91</td><td class='c-value'>71,253</td><td class='c-cum '>+0</td></tr><tr data-code='600900'><td>长江电力</td><td>600900</td><td>水力发电</td><td class='c-target'>7.14</td><td class='c-now'><b>6.97</b></td><td class='c-dw'>+0.00</td><td class='c-ret '>+0.00%</td><td class='c-contrib '>+0.00%</td><td class='c-price'>29.61</td><td class='c-lots'>24</td><td class='c-value'>71,064</td><td class='c-cum up'>+1,704</td></tr><tr data-code='600674'><td>川投能源</td><td>600674</td><td>水力发电</td><td class='c-target'>7.14</td><td class='c-now'><b>6.97</b></td><td class='c-dw'>+0.00</td><td class='c-ret '>+0.00%</td><td class='c-contrib '>+0.00%</td><td class='c-price'>16.91</td><td class='c-lots'>42</td><td class='c-value'>71,022</td><td class='c-cum '>+0</td></tr><tr data-code='003816'><td>中国广核</td><td>003816</td><td>核力发电</td><td class='c-target'>7.14</td><td class='c-now'><b>6.96</b></td><td class='c-dw'>+0.00</td><td class='c-ret '>+0.00%</td><td class='c-contrib '>+0.00%</td><td class='c-price'>4.41</td><td class='c-lots'>161</td><td class='c-value'>71,001</td><td class='c-cum '>+0</td></tr><tr data-code='601857'><td>中国石油</td><td>601857</td><td>炼油化工</td><td class='c-target'>7.14</td><td class='c-now'><b>6.93</b></td><td class='c-dw'>+0.00</td><td class='c-ret '>+0.00%</td><td class='c-contrib '>+0.00%</td><td class='c-price'>11.59</td><td class='c-lots'>61</td><td class='c-value'>70,699</td><td class='c-cum '>+0</td></tr><tr data-code='601985'><td>中国核电</td><td>601985</td><td>核力发电</td><td class='c-target'>7.14</td><td class='c-now'><b>6.93</b></td><td class='c-dw'>+0.00</td><td class='c-ret '>+0.00%</td><td class='c-contrib '>+0.00%</td><td class='c-price'>9.17</td><td class='c-lots'>77</td><td class='c-value'>70,609</td><td class='c-cum '>+0</td></tr><tr data-code='600188'><td>兖矿能源</td><td>600188</td><td>动力煤</td><td class='c-target'>7.14</td><td class='c-now'><b>6.85</b></td><td class='c-dw'>+0.00</td><td class='c-ret '>+0.00%</td><td class='c-contrib '>+0.00%</td><td class='c-price'>19.95</td><td class='c-lots'>35</td><td class='c-value'>69,825</td><td class='c-cum '>+0</td></tr></tbody>
+<tfoot><tr><td colspan="3">合计（含现金）</td><td></td><td></td><td></td><td></td><td id="tcontrib">+0.29%</td><td></td><td></td><td id="tmv">1,011,850</td><td id="tcum">+19,574</td></tr></tfoot></table>
 <p style="color:#777">14只等权，目标权重各 7.14%；手数在 2026-10-08 建仓日锁定（目标权重 × 100 万 ÷ 建仓价，向下取整到 100 股），之后不再平衡。</p>
 <p style="color:#777">当前% = 实时市值 ÷ 总资产；累计盈亏 = 市值 − 建仓成本；今日盈亏 = 股数 ×（现价 − 昨收）。数据源：腾讯实时行情。</p>
+</div>
+<aside class="chart-panel">
+<section class="chart-card">
+<div class="chart-head"><h2>总收益曲线</h2><span id="portEnd"></span></div>
+<div class="chart-wrap"><canvas id="portChart"></canvas><div id="portTip" class="chart-tip"></div></div>
+</section>
+<section class="chart-card">
+<div class="chart-head"><h2>个股曲线</h2><span id="stockEnd"></span></div>
+<div class="stock-chips" id="stockChips"></div>
+<div class="stock-legend" id="stockLegend"></div>
+<div class="chart-wrap"><canvas id="stockChart"></canvas><div id="stockTip" class="chart-tip"></div></div>
+</section>
+<div class="chart-note">曲线为日线收盘口径，起点 2026-10-08；总收益按当前14只建仓股数+现金计算；个股为收盘价相对建仓日涨跌幅，可多选。<br>曲线最新数据日：<b id="curveAsof">2026-12-25</b></div>
+</aside>
+</div>
 <script src="alerts.js"></script>
-<script>const DATA = {"capital": 1000000, "cash": 7724.0, "exposure": 1.0, "mwd": "2026-10-08", "next_reb": "不再平衡", "rows": [{"code": "600188", "name": "兖矿能源", "l3": "动力煤", "target": 0.0714285714285714, "shares": 3500, "cost": 69825.0, "base_px": 19.95, "prev_close": 16.94, "close_px": 16.85}, {"code": "601088", "name": "中国神华", "l3": "动力煤", "target": 0.0714285714285714, "shares": 1500, "cost": 71235.0, "base_px": 47.49, "prev_close": 53.0, "close_px": 50.86}, {"code": "003816", "name": "中国广核", "l3": "核力发电", "target": 0.0714285714285714, "shares": 16100, "cost": 71001.0, "base_px": 4.41, "prev_close": 4.62, "close_px": 4.6}, {"code": "601985", "name": "中国核电", "l3": "核力发电", "target": 0.0714285714285714, "shares": 7700, "cost": 70609.0, "base_px": 9.17, "prev_close": 9.87, "close_px": 9.88}, {"code": "600900", "name": "长江电力", "l3": "水力发电", "target": 0.0714285714285714, "shares": 2400, "cost": 69360.0, "base_px": 28.9, "prev_close": 31.8, "close_px": 31.25}, {"code": "600674", "name": "川投能源", "l3": "水力发电", "target": 0.0714285714285714, "shares": 4200, "cost": 71022.0, "base_px": 16.91, "prev_close": 18.65, "close_px": 18.4}, {"code": "601298", "name": "青岛港", "l3": "港口", "target": 0.0714285714285714, "shares": 7100, "cost": 71355.0, "base_px": 10.05, "prev_close": 10.05, "close_px": 10.2}, {"code": "001872", "name": "招商港口", "l3": "港口", "target": 0.0714285714285714, "shares": 2900, "cost": 71369.0, "base_px": 24.61, "prev_close": 27.46, "close_px": 26.99}, {"code": "601857", "name": "中国石油", "l3": "炼油化工", "target": 0.0714285714285714, "shares": 6100, "cost": 70699.0, "base_px": 11.59, "prev_close": 12.76, "close_px": 12.52}, {"code": "601919", "name": "中远海控", "l3": "航运", "target": 0.0714285714285714, "shares": 4300, "cost": 71380.0, "base_px": 16.6, "prev_close": 17.68, "close_px": 17.48}, {"code": "601328", "name": "交通银行", "l3": "银行合并", "target": 0.0714285714285714, "shares": 9100, "cost": 71253.0, "base_px": 7.83, "prev_close": 9.27, "close_px": 9.03}, {"code": "601818", "name": "光大银行", "l3": "银行合并", "target": 0.0714285714285714, "shares": 23100, "cost": 71148.0, "base_px": 3.08, "prev_close": 3.28, "close_px": 3.28}, {"code": "600350", "name": "山东高速", "l3": "高速公路", "target": 0.0714285714285714, "shares": 6900, "cost": 70794.0, "base_px": 10.26, "prev_close": 11.66, "close_px": 11.49}, {"code": "600377", "name": "宁沪高速", "l3": "高速公路", "target": 0.0714285714285714, "shares": 5400, "cost": 71226.0, "base_px": 13.19, "prev_close": 14.56, "close_px": 14.23}]};
+<script>
+const DATA = {"capital": 1000000, "cash": 7724.0, "exposure": 1.0, "mwd": "2026-10-08", "next_reb": "不再平衡", "rows": [{"code": "600350", "name": "山东高速", "l3": "高速公路", "target": 0.0714285714285714, "shares": 6900, "cost": 70794.0, "base_px": 10.26, "prev_close": 11.14, "close_px": 11.2}, {"code": "600377", "name": "宁沪高速", "l3": "高速公路", "target": 0.0714285714285714, "shares": 5400, "cost": 71226.0, "base_px": 13.19, "prev_close": 13.85, "close_px": 13.94}, {"code": "601088", "name": "中国神华", "l3": "动力煤", "target": 0.0714285714285714, "shares": 1500, "cost": 71235.0, "base_px": 47.49, "prev_close": 48.96, "close_px": 49.75}, {"code": "601818", "name": "光大银行", "l3": "银行合并", "target": 0.0714285714285714, "shares": 23100, "cost": 71148.0, "base_px": 3.08, "prev_close": 3.16, "close_px": 3.18}, {"code": "601919", "name": "中远海控", "l3": "航运", "target": 0.0714285714285714, "shares": 4300, "cost": 71380.0, "base_px": 16.6, "prev_close": 16.88, "close_px": 16.98}, {"code": "001872", "name": "招商港口", "l3": "港口", "target": 0.0714285714285714, "shares": 2900, "cost": 71369.0, "base_px": 24.61, "prev_close": 24.61, "close_px": 24.61}, {"code": "601298", "name": "青岛港", "l3": "港口", "target": 0.0714285714285714, "shares": 7100, "cost": 71355.0, "base_px": 10.05, "prev_close": 10.05, "close_px": 10.05}, {"code": "601328", "name": "交通银行", "l3": "银行合并", "target": 0.0714285714285714, "shares": 9100, "cost": 71253.0, "base_px": 7.83, "prev_close": 7.83, "close_px": 7.83}, {"code": "600900", "name": "长江电力", "l3": "水力发电", "target": 0.0714285714285714, "shares": 2400, "cost": 69360.0, "base_px": 28.9, "prev_close": 29.61, "close_px": 29.61}, {"code": "600674", "name": "川投能源", "l3": "水力发电", "target": 0.0714285714285714, "shares": 4200, "cost": 71022.0, "base_px": 16.91, "prev_close": 16.91, "close_px": 16.91}, {"code": "003816", "name": "中国广核", "l3": "核力发电", "target": 0.0714285714285714, "shares": 16100, "cost": 71001.0, "base_px": 4.41, "prev_close": 4.41, "close_px": 4.41}, {"code": "601857", "name": "中国石油", "l3": "炼油化工", "target": 0.0714285714285714, "shares": 6100, "cost": 70699.0, "base_px": 11.59, "prev_close": 11.59, "close_px": 11.59}, {"code": "601985", "name": "中国核电", "l3": "核力发电", "target": 0.0714285714285714, "shares": 7700, "cost": 70609.0, "base_px": 9.17, "prev_close": 9.17, "close_px": 9.17}, {"code": "600188", "name": "兖矿能源", "l3": "动力煤", "target": 0.0714285714285714, "shares": 3500, "cost": 69825.0, "base_px": 19.95, "prev_close": 19.95, "close_px": 19.95}]};
+const CURVE = {"asof": "2026-12-25", "dates": ["2026-10-08", "2026-10-09", "2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"], "port": [0.0, 0.7102, 1.5998, 1.979, 3.8391, 2.7659, 2.952, 3.6901, 3.3016, 2.0042, 1.109, 0.6388, 2.1868, 2.9697, 2.6905, 5.0454, 6.0586, 5.8333, 5.4453, 4.3801, 1.8732, 3.1734, 3.9721, 2.674, 2.3515, 2.3737, 3.7557, 5.9948, 5.7447, 6.5976, 6.4744, 8.2797, 6.3605, 6.7791, 6.5752, 7.5597, 6.1228, 5.0293, 5.9425, 5.8174, 5.3049, 5.4825, 6.6656, 6.0441, 5.3727, 4.6122, 4.5716, 4.6112, 5.6919, 5.4189, 4.8995, 5.8984, 4.1159, 5.5613, 6.8475, 6.7457, 7.5942], "stocks": [{"code": "001872", "name": "招商港口", "ret": [0.0, 0.0813, 1.1784, 3.3726, 6.664, 0.9752, 0.8939, 3.0475, 2.9663, 0.8533, -3.2913, -3.8196, -1.8692, -0.6501, -1.5847, -1.0565, 2.7631, 3.8602, 3.5758, 2.6412, 1.9504, 3.0069, 4.2666, 1.8692, 1.9098, 2.7225, 4.3885, 8.5738, 8.1268, 9.8334, 11.9464, 12.0683, 10.5242, 12.9216, 10.9305, 11.5807, 9.6709, 10.4835, 11.54, 13.4905, 11.1743, 8.9801, 12.4746, 13.2466, 9.4271, 9.9553, 9.7115, 9.9147, 13.4092, 10.1991, 11.6619, 14.9533, 10.1178, 10.768, 14.1, 14.6688, 14.8314]}, {"code": "003816", "name": "中国广核", "ret": [0.0, 0.4535, 0.907, 0.4535, 3.1746, 3.1746, 4.0816, 4.5351, 3.4014, 3.1746, 2.9478, 3.4014, 3.4014, 4.7619, 3.6281, 11.1111, 8.6168, 7.9365, 7.0295, 6.3492, 5.6689, 7.7098, 8.1633, 6.1224, 4.5351, 5.2154, 5.8957, 8.6168, 6.1224, 6.8027, 5.2154, 8.8435, 4.9887, 4.5351, 4.9887, 4.7619, 4.3084, 5.4422, 7.9365, 5.2154, 6.3492, 6.8027, 10.4308, 10.2041, 10.6576, 9.9773, 10.4308, 8.8435, 10.8844, 9.5238, 6.3492, 5.8957, 2.2676, 4.7619, 5.4422, 7.7098, 7.9365]}, {"code": "600188", "name": "兖矿能源", "ret": [0.0, 2.6566, -1.203, -0.7519, 0.401, -5.1629, -5.1629, -3.3584, -5.9148, -6.2155, -9.2732, -8.2707, -8.1704, -6.5163, -9.0727, -5.7644, -3.0576, -5.3133, -8.2707, -9.2732, -14.787, -15.99, -12.5815, -13.3333, -12.5815, -14.5865, -13.8346, -10.1253, -12.6817, -12.782, -14.6366, -14.9373, -15.2381, -16.5915, -16.4411, -15.0877, -15.3885, -15.99, -14.787, -17.4937, -17.594, -20.3008, -18.2456, -15.8897, -15.7895, -14.4361, -13.5338, -12.7318, -12.5815, -9.1228, -9.5739, -9.5238, -9.8246, -8.2206, -8.6717, -9.7744, -10.2757]}, {"code": "600350", "name": "山东高速", "ret": [0.0, 3.1189, 6.1404, 5.5556, 7.6023, 7.115, 8.7719, 9.5517, 10.9162, 6.2378, 5.0682, 5.848, 6.6277, 8.4795, 8.9669, 9.6491, 9.8441, 10.1365, 9.6491, 8.8694, 5.3606, 8.2846, 10.039, 10.3314, 8.8694, 8.577, 9.3567, 11.5984, 10.5263, 13.9376, 14.9123, 15.9844, 12.3782, 13.9376, 14.6199, 13.6452, 11.6959, 8.2846, 6.7251, 6.1404, 3.4113, 5.4581, 6.0429, 5.0682, 1.8519, 0.8772, 0.3899, 2.729, 3.5088, 2.0468, 1.7544, 3.2164, 1.1696, 1.3645, 2.2417, 1.6569, 2.924]}, {"code": "600377", "name": "宁沪高速", "ret": [0.0, 2.2745, 4.5489, 4.7763, 5.2312, 4.3215, 4.1698, 4.7763, 3.5633, 1.9712, 1.8954, 0.7582, 3.1084, 4.7005, 4.3973, 5.6861, 4.8522, 4.8522, 5.2312, 3.6391, 2.5777, 5.2312, 5.8378, 5.6861, 5.0796, 5.0038, 6.975, 10.235, 11.1448, 12.2062, 11.4481, 10.8415, 10.5383, 10.3867, 9.2494, 10.3867, 7.8848, 5.7619, 7.8848, 10.6141, 8.7187, 10.3867, 9.1736, 8.7945, 6.8992, 6.4443, 6.141, 5.9136, 7.5057, 7.2024, 6.2168, 6.5201, 4.928, 5.6103, 6.975, 7.5057, 8.7187]}, {"code": "600674", "name": "川投能源", "ret": [0.0, 0.7688, 0.8279, 1.5376, 3.5482, 3.3708, 2.8977, 2.6611, 2.5429, 1.301, 2.7203, 1.8332, 3.7847, 4.7309, 4.8492, 6.4459, 5.7363, 4.0804, 4.0804, 2.8977, 1.2419, 4.9083, 4.2578, 3.4299, 3.4299, 3.6073, 5.4406, 8.3383, 9.4027, 10.4672, 10.0532, 13.1875, 9.5801, 10.1715, 9.107, 10.2898, 8.8114, 8.3383, 9.9349, 9.107, 9.107, 9.9349, 11.1768, 9.2253, 8.3383, 7.8652, 8.1609, 8.3383, 10.2306, 11.6499, 9.4027, 10.1715, 6.919, 7.806, 9.107, 9.6984, 9.521]}, {"code": "600900", "name": "长江电力", "ret": [0.0, 0.3114, 1.6609, 0.8651, 1.9031, 2.4221, 1.6609, 2.2145, 2.7336, 2.3183, 3.1834, 1.9031, 3.3218, 3.218, 1.7301, 3.7716, 2.9066, 2.0761, 3.3218, 2.6644, 1.3149, 3.4948, 3.218, 2.6644, 2.0069, 2.4567, 3.4948, 5.5017, 5.8824, 6.1592, 6.8512, 9.4118, 8.4775, 9.481, 10.5882, 10.0346, 8.0277, 7.3702, 8.1661, 7.0588, 7.2664, 7.7855, 7.7855, 5.5363, 5.1903, 4.8443, 6.0208, 5.8824, 5.9516, 6.1246, 5.0865, 5.3287, 4.0484, 5.6747, 6.2976, 6.9896, 7.1972]}, {"code": "601088", "name": "中国神华", "ret": [0.0, 1.9162, 3.9798, 4.2114, 6.4435, 6.5487, 7.3489, 8.4439, 8.0227, 3.7482, 5.159, 5.7065, 5.6012, 3.9798, 4.5483, 8.6966, 9.4757, 9.1598, 9.4967, 7.3489, 0.6317, 2.211, 4.3799, 2.7585, 3.1796, 3.0954, 5.2853, 6.6751, 6.4856, 6.7383, 7.012, 9.4967, 7.4542, 7.2015, 9.1177, 11.6024, 7.0962, 6.0223, 5.2222, 4.6536, 4.2956, 4.5694, 5.0748, 4.2325, 5.0537, 4.064, 6.2118, 4.4852, 5.0958, 6.0434, 5.7065, 7.37, 5.6012, 7.5595, 9.4336, 8.1701, 8.7597]}, {"code": "601298", "name": "青岛港", "ret": [0.0, -0.0995, -2.1891, -2.5871, 1.393, -0.6965, -1.6915, -0.6965, -1.4925, -1.4925, -5.7711, -5.5721, -5.9701, -4.7761, -3.9801, -3.9801, -0.398, -1.4925, -2.5871, -2.8856, -3.6816, -2.9851, -3.0846, -2.5871, -3.0846, -4.1791, -3.8806, -2.1891, -1.194, -0.6965, 0.199, 1.6915, -0.199, -0.398, -1.4925, 0.0, 1.2935, -0.398, 1.0945, 1.6915, 1.791, 2.9851, 4.4776, 4.4776, 2.7861, 1.4925, 2.3881, 4.2786, 6.7662, 5.6716, 5.9701, 7.5622, 6.2687, 7.5622, 10.2488, 10.2488, 14.0299]}, {"code": "601328", "name": "交通银行", "ret": [0.0, -0.6386, 0.7663, 1.9157, 2.1711, 3.9591, 3.3206, 5.1086, 5.1086, 5.364, 4.8531, 2.8097, 5.364, 6.5134, 5.4917, 9.3231, 10.2171, 9.4508, 7.152, 5.364, 4.7254, 6.0026, 7.9183, 7.4074, 7.5351, 7.9183, 9.5785, 11.3665, 11.4943, 11.622, 11.7497, 14.6871, 14.0485, 14.6871, 16.7305, 18.3908, 15.198, 12.0051, 13.6654, 13.2822, 13.6654, 14.4317, 14.6871, 11.8774, 10.9834, 11.622, 10.3448, 8.6845, 7.152, 8.8123, 8.046, 9.9617, 8.8123, 10.8557, 12.1328, 11.7497, 13.5377]}, {"code": "601818", "name": "光大银行", "ret": [0.0, -0.6494, 1.6234, 0.0, 0.3247, -0.3247, 0.6494, 0.974, -0.3247, -0.974, -2.2727, -2.9221, -1.6234, 0.0, 0.0, 0.3247, 0.6494, 1.9481, 3.5714, 3.2468, 1.6234, 2.5974, 3.2468, 3.5714, 2.2727, 2.5974, 4.5455, 6.1688, 6.1688, 6.1688, 4.8701, 5.5195, 5.8442, 5.8442, 6.4935, 6.4935, 6.4935, 4.8701, 3.8961, 3.5714, 3.5714, 3.5714, 3.5714, 3.5714, 5.8442, 5.5195, 2.5974, 5.5195, 4.8701, 3.2468, 3.5714, 3.2468, 2.5974, 4.2208, 4.5455, 3.8961, 4.5455]}, {"code": "601857", "name": "中国石油", "ret": [0.0, 0.0863, 2.6747, 5.6946, 8.283, 8.6281, 10.0949, 9.5772, 10.8714, 8.3693, 9.5772, 10.0086, 15.4443, 13.8913, 14.409, 18.1191, 19.4133, 20.9664, 20.7938, 17.5151, 8.1967, 9.5772, 8.887, 1.9845, 2.8473, 3.7964, 6.9025, 7.5928, 6.9888, 8.4556, 8.9733, 14.0638, 8.1104, 6.5574, 6.126, 10.0949, 7.9379, 7.2476, 8.283, 9.1458, 8.5418, 7.5065, 9.2321, 8.1967, 10.6126, 5.0906, 4.0552, 2.6747, 4.3141, 4.4866, 4.4003, 6.3848, 6.0397, 8.4556, 10.2675, 7.9379, 9.2321]}, {"code": "601919", "name": "中远海控", "ret": [0.0, 0.4217, 1.6265, 3.253, 4.2169, 1.988, 1.6867, 0.7831, 0.1807, 0.1807, -2.1084, -4.5181, -1.4458, -0.0602, -0.8434, 0.4217, 7.4699, 8.253, 7.2892, 8.012, 6.5663, 5.241, 4.3976, 1.9277, 2.5904, 1.6867, 2.5904, 3.9157, 4.8795, 5.9036, 5.1205, 6.8072, 6.2651, 6.988, 4.3976, 6.506, 5.3012, 5.5422, 6.988, 8.4337, 7.4096, 7.9518, 9.3373, 9.2169, 7.3494, 5.7229, 4.9398, 4.759, 5.0, 3.9759, 4.4578, 6.8675, 6.0843, 8.6747, 10.7229, 10.7229, 10.8434]}, {"code": "601985", "name": "中国核电", "ret": [0.0, -0.6543, 0.0, -0.4362, 2.7263, 2.6172, 2.8353, 4.3621, 3.9258, 3.3806, 2.9444, 1.8539, 3.2715, 3.5987, 5.3435, 8.3969, 6.8702, 6.2159, 6.325, 5.2345, 4.7983, 5.2345, 6.8702, 5.6707, 4.3621, 5.3435, 5.9978, 8.0698, 7.4155, 7.9607, 7.3064, 8.8332, 6.6521, 9.5965, 8.0698, 7.6336, 7.7426, 5.6707, 6.9793, 6.7612, 6.7612, 6.8702, 8.3969, 7.0883, 6.2159, 5.6707, 6.325, 5.4526, 7.8517, 6.325, 5.7797, 4.9073, 2.7263, 3.0534, 3.3806, 3.5987, 4.9073]}]};
+
 const SYM = c => (c[0] === '6' ? 'sh' : 'sz') + c;
 function apply() {
   const px = {}, pv = {}, tm = {};
@@ -116,5 +154,273 @@ function refresh() {
 }
 refresh(); setInterval(refresh, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+
+const CHART_COLORS = ['#1e8449','#c0392b','#2c7fb8','#8e44ad','#d35400','#16a085','#7f8c8d','#e67e22','#2c3e50','#c2185b','#00897b','#5d4037','#f39c12','#6a1b9a'];
+const chartState = {selected: new Set()};
+
+function chartColor(i) { return CHART_COLORS[i % CHART_COLORS.length]; }
+function stockColor(code) {
+  const i = (CURVE.stocks || []).findIndex(s => s.code === code);
+  return chartColor(i < 0 ? 0 : i);
+}
+function fmtPct(v, digits) {
+  const d = digits === undefined ? 2 : digits;
+  const n = Number(v);
+  if (!isFinite(n)) return '--';
+  return (n >= 0 ? '+' : '') + n.toFixed(d) + '%';
+}
+function fmtDate(s) { return String(s).slice(5); }
+
+function fitCanvas(cv) {
+  const r = cv.getBoundingClientRect();
+  const w = Math.max(260, Math.round(r.width || 360));
+  const h = Math.max(140, Math.round(r.height || 220));
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return {ctx, w, h, x0: 48, x1: w - 10, y0: 12, y1: h - 26};
+}
+function chartBounds(seriesList) {
+  let lo = 0, hi = 0;
+  for (const vals of seriesList) {
+    for (const v of vals) {
+      const n = Number(v);
+      if (!isFinite(n)) continue;
+      if (n < lo) lo = n;
+      if (n > hi) hi = n;
+    }
+  }
+  if (hi - lo < 0.01) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.12;
+  return [lo - pad, hi + pad];
+}
+function xOf(box, i, n) {
+  if (n <= 1) return (box.x0 + box.x1) / 2;
+  return box.x0 + (box.x1 - box.x0) * i / (n - 1);
+}
+function yOf(box, v, lo, hi) {
+  return box.y0 + (hi - v) / (hi - lo) * (box.y1 - box.y0);
+}
+function drawFrame(ctx, box, dates, lo, hi) {
+  ctx.font = '11px Microsoft YaHei,sans-serif';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i <= 4; i++) {
+    const y = box.y0 + (box.y1 - box.y0) * i / 4;
+    ctx.strokeStyle = '#e8e8e8';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(box.x0, y); ctx.lineTo(box.x1, y); ctx.stroke();
+    ctx.fillStyle = '#888';
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtPct(hi - (hi - lo) * i / 4, 1), box.x0 - 6, y);
+  }
+  if (lo < 0 && hi > 0) {
+    const zy = yOf(box, 0, lo, hi);
+    ctx.save();
+    ctx.strokeStyle = '#aaa';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(box.x0, zy); ctx.lineTo(box.x1, zy); ctx.stroke();
+    ctx.restore();
+  }
+  const n = dates.length;
+  if (!n) return;
+  const idxs = [...new Set([0, Math.round((n - 1) / 3), Math.round(2 * (n - 1) / 3), n - 1])];
+  ctx.fillStyle = '#888';
+  ctx.textBaseline = 'top';
+  for (const idx of idxs) {
+    const x = xOf(box, idx, n);
+    ctx.textAlign = idx === 0 ? 'left' : (idx === n - 1 ? 'right' : 'center');
+    ctx.fillText(fmtDate(dates[idx]), x, box.y1 + 7);
+  }
+}
+function drawLine(ctx, box, vals, lo, hi, color, fill) {
+  const n = vals.length;
+  if (!n) return;
+  const x = i => xOf(box, i, n);
+  const y = v => yOf(box, v, lo, hi);
+  if (fill) {
+    ctx.beginPath();
+    ctx.moveTo(x(0), y(vals[0]));
+    for (let i = 1; i < n; i++) ctx.lineTo(x(i), y(vals[i]));
+    ctx.lineTo(x(n - 1), y(0));
+    ctx.lineTo(x(0), y(0));
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(30,132,73,.08)';
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.moveTo(x(0), y(vals[0]));
+  for (let i = 1; i < n; i++) ctx.lineTo(x(i), y(vals[i]));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+function hoverPoint(ctx, box, idx, vals, lo, hi, color) {
+  const n = vals.length;
+  if (!n) return;
+  const x = xOf(box, idx, n), y = yOf(box, vals[idx], lo, hi);
+  ctx.strokeStyle = '#c9c9c9';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x, box.y0); ctx.lineTo(x, box.y1); ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+function placeTip(tip, cv, idx, n) {
+  if (!tip || idx === null || n <= 1) return;
+  const r = cv.getBoundingClientRect();
+  const x = 48 + (r.width - 58) * idx / (n - 1);
+  tip.style.left = Math.min(Math.max(4, x + 8), Math.max(4, r.width - 180)) + 'px';
+  tip.style.top = '6px';
+  tip.style.display = 'block';
+}
+function idxForEvent(cv, ev) {
+  const r = cv.getBoundingClientRect();
+  const w = Math.max(260, Math.round(r.width || 360));
+  const x = ev.clientX - r.left;
+  const x0 = 48, x1 = w - 10;
+  const n = (CURVE.dates || []).length;
+  if (n < 1 || x < x0 - 8 || x > x1 + 8) return null;
+  if (n === 1) return 0;
+  return Math.max(0, Math.min(n - 1, Math.round((x - x0) / (x1 - x0) * (n - 1))));
+}
+function hideTip(tip) { if (tip) tip.style.display = 'none'; }
+
+function drawPortfolioChart(hoverIdx) {
+  const cv = document.getElementById('portChart');
+  if (!cv) return;
+  const c = fitCanvas(cv);
+  const box = {x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1};
+  const tip = document.getElementById('portTip');
+  const end = document.getElementById('portEnd');
+  if (!CURVE.dates || !CURVE.dates.length) {
+    c.ctx.fillStyle = '#999'; c.ctx.font = '12px Microsoft YaHei,sans-serif';
+    c.ctx.textAlign = 'center'; c.ctx.fillText('暂无曲线数据', c.w / 2, c.h / 2);
+    if (end) end.textContent = '';
+    hideTip(tip);
+    return;
+  }
+  const vals = CURVE.port;
+  const [lo, hi] = chartBounds([vals]);
+  drawFrame(c.ctx, box, CURVE.dates, lo, hi);
+  drawLine(c.ctx, box, vals, lo, hi, '#1e8449', true);
+  if (end) {
+    end.textContent = '至 ' + CURVE.asof + '  ' + fmtPct(vals[vals.length - 1]);
+    end.style.color = vals[vals.length - 1] >= 0 ? '#c0392b' : '#2c7fb8';
+  }
+  if (hoverIdx !== null && hoverIdx !== undefined && vals.length > 1) {
+    const idx = Math.max(0, Math.min(vals.length - 1, hoverIdx));
+    hoverPoint(c.ctx, box, idx, vals, lo, hi, '#1e8449');
+    if (tip) {
+      tip.innerHTML = '<b>' + CURVE.dates[idx] + '</b><br>总收益 <b>' + fmtPct(vals[idx]) + '</b>';
+      placeTip(tip, cv, idx, vals.length);
+    }
+  } else {
+    hideTip(tip);
+  }
+}
+
+function updateStockLegend(selected) {
+  const el = document.getElementById('stockLegend');
+  if (!el) return;
+  if (!selected.length) { el.textContent = '点击上方个股名称选择曲线'; return; }
+  el.innerHTML = selected.map(s => {
+    const last = s.ret[s.ret.length - 1];
+    return '<span style="color:' + stockColor(s.code) + '">●</span> ' + s.name + ' <b>' + fmtPct(last) + '</b>';
+  }).join(' <span style="color:#ccc">|</span> ');
+}
+function drawStockChart(hoverIdx) {
+  const cv = document.getElementById('stockChart');
+  if (!cv) return;
+  const c = fitCanvas(cv);
+  const box = {x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1};
+  const tip = document.getElementById('stockTip');
+  const end = document.getElementById('stockEnd');
+  const selected = (CURVE.stocks || []).filter(s => chartState.selected.has(s.code));
+  updateStockLegend(selected);
+  if (!CURVE.dates || !CURVE.dates.length || !selected.length) {
+    c.ctx.fillStyle = '#999';
+    c.ctx.font = '12px Microsoft YaHei,sans-serif';
+    c.ctx.textAlign = 'center';
+    c.ctx.fillText(selected.length ? '暂无曲线数据' : '选择个股查看曲线', c.w / 2, c.h / 2);
+    if (end) end.textContent = selected.length ? '' : '未选择';
+    hideTip(tip);
+    return;
+  }
+  const [lo, hi] = chartBounds(selected.map(s => s.ret));
+  drawFrame(c.ctx, box, CURVE.dates, lo, hi);
+  for (const s of selected) drawLine(c.ctx, box, s.ret, lo, hi, stockColor(s.code), false);
+  if (end) end.textContent = selected.length + '只 · ' + CURVE.asof;
+  if (hoverIdx !== null && hoverIdx !== undefined && CURVE.dates.length > 1) {
+    const idx = Math.max(0, Math.min(CURVE.dates.length - 1, hoverIdx));
+    for (const s of selected) hoverPoint(c.ctx, box, idx, s.ret, lo, hi, stockColor(s.code));
+    if (tip) {
+      tip.innerHTML = '<b>' + CURVE.dates[idx] + '</b><br>' + selected.map(s =>
+        '<span style="color:' + stockColor(s.code) + '">●</span> ' + s.name + ' ' + fmtPct(s.ret[idx])
+      ).join('<br>');
+      placeTip(tip, cv, idx, CURVE.dates.length);
+    }
+  } else {
+    hideTip(tip);
+  }
+}
+
+function setupStockChips() {
+  const wrap = document.getElementById('stockChips');
+  if (!wrap) return;
+  const stocks = CURVE.stocks || [];
+  const def = stocks.find(s => s.code === '600188') || stocks[0];
+  if (def) chartState.selected.add(def.code);
+  wrap.innerHTML = stocks.map(s =>
+    '<button type="button" class="stock-chip" data-code="' + s.code + '" style="color:' + stockColor(s.code) + '">' + s.name + '</button>'
+  ).join('');
+  function paint() {
+    for (const b of wrap.querySelectorAll('.stock-chip')) {
+      const on = chartState.selected.has(b.dataset.code);
+      b.classList.toggle('on', on);
+      b.style.borderColor = on ? stockColor(b.dataset.code) : '#ddd';
+      b.style.backgroundColor = on ? '#fff' : '#fafafa';
+    }
+  }
+  paint();
+  wrap.addEventListener('click', ev => {
+    const b = ev.target.closest('.stock-chip');
+    if (!b) return;
+    const code = b.dataset.code;
+    if (chartState.selected.has(code)) chartState.selected.delete(code);
+    else chartState.selected.add(code);
+    paint();
+    drawStockChart(null);
+  });
+}
+function bindChartHover(cv, redraw) {
+  if (!cv) return;
+  cv.addEventListener('mousemove', ev => {
+    const idx = idxForEvent(cv, ev);
+    if (idx !== null) redraw(idx);
+  });
+  cv.addEventListener('mouseleave', () => redraw(null));
+}
+function setupCharts() {
+  if (typeof CURVE === 'undefined' || !CURVE.dates || !CURVE.dates.length) return;
+  setupStockChips();
+  const portCv = document.getElementById('portChart');
+  const stockCv = document.getElementById('stockChart');
+  bindChartHover(portCv, drawPortfolioChart);
+  bindChartHover(stockCv, drawStockChart);
+  drawPortfolioChart(null);
+  drawStockChart(null);
+  window.addEventListener('resize', () => { drawPortfolioChart(null); drawStockChart(null); });
+}
+setupCharts();
+
 </script>
 </body></html>
