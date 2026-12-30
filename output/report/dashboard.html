@@ -24,6 +24,9 @@ tfoot td{background:#f7f7f7;font-weight:bold} #st{color:#777;font-size:12px;marg
 .left-panel{min-width:0;overflow-x:auto}
 .left-panel table{min-width:860px;margin-top:0}
 .chart-panel{display:flex;flex-direction:column;gap:12px;position:sticky;top:16px}
+.chart-tabs{display:flex;gap:6px;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:5px}
+.chart-tab{border:0;background:transparent;color:#666;padding:4px 12px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit}
+.chart-tab.on{background:#1e8449;color:#fff;font-weight:700}
 .chart-card{background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:12px}
 .chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px}
 .chart-head h2{font-size:14px;margin:0}
@@ -36,7 +39,7 @@ tfoot td{background:#f7f7f7;font-weight:bold} #st{color:#777;font-size:12px;marg
 .stock-chip.on{font-weight:700}
 .stock-legend{font-size:11px;color:#555;line-height:1.6;min-height:16px;margin-bottom:2px}
 .chart-note{font-size:11px;color:#888;line-height:1.5;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px}
-@media(max-width:1100px){.main-grid{grid-template-columns:1fr}.chart-panel{position:static;display:grid;grid-template-columns:1fr 1fr}.chart-note{grid-column:1 / -1}}
+@media(max-width:1100px){.main-grid{grid-template-columns:1fr}.chart-panel{position:static;display:grid;grid-template-columns:1fr 1fr;align-content:start}.chart-tabs,.chart-note{grid-column:1 / -1}}
 @media(max-width:760px){.chart-panel{grid-template-columns:1fr}.chart-note{grid-column:auto}}
 </style></head><body>
 <h1>红利完全体 B 等权</h1>
@@ -62,6 +65,7 @@ tfoot td{background:#f7f7f7;font-weight:bold} #st{color:#777;font-size:12px;marg
 <p style="color:#777">当前% = 实时市值 ÷ 总资产；累计盈亏 = 市值 − 建仓成本；今日盈亏 = 股数 ×（现价 − 昨收）。数据源：腾讯实时行情。</p>
 </div>
 <aside class="chart-panel">
+<div class="chart-tabs"><button type="button" class="chart-tab on" data-mode="intraday">分时</button><button type="button" class="chart-tab" data-mode="daily">日线</button></div>
 <section class="chart-card">
 <div class="chart-head"><h2>总收益曲线</h2><span id="portEnd"></span></div>
 <div class="chart-wrap"><canvas id="portChart"></canvas><div id="portTip" class="chart-tip"></div></div>
@@ -72,13 +76,13 @@ tfoot td{background:#f7f7f7;font-weight:bold} #st{color:#777;font-size:12px;marg
 <div class="stock-legend" id="stockLegend"></div>
 <div class="chart-wrap"><canvas id="stockChart"></canvas><div id="stockTip" class="chart-tip"></div></div>
 </section>
-<div class="chart-note">曲线为日线收盘口径，起点 2026-10-08；总收益按当前14只建仓股数+现金计算；个股为收盘价相对建仓日涨跌幅，可多选。<br>曲线最新数据日：<b id="curveAsof">2026-12-25</b></div>
+<div class="chart-note">分时：当日1分钟线，累计收益从建仓日起算，每60秒刷新并随实时行情推进末点；日线：日线收盘，起点 2026-10-08。<br>总收益按当前14只建仓股数+现金；个股为相对建仓日涨跌幅，可多选。<br>最新：<b id="curveAsof">2026-12-30</b></div>
 </aside>
 </div>
 <script src="alerts.js"></script>
 <script>
 const DATA = {"capital": 1000000, "cash": 7724.0, "exposure": 1.0, "mwd": "2026-10-08", "next_reb": "不再平衡", "rows": [{"code": "600350", "name": "山东高速", "l3": "高速公路", "target": 0.0714285714285714, "shares": 6900, "cost": 70794.0, "base_px": 10.26, "prev_close": 11.14, "close_px": 11.2}, {"code": "600377", "name": "宁沪高速", "l3": "高速公路", "target": 0.0714285714285714, "shares": 5400, "cost": 71226.0, "base_px": 13.19, "prev_close": 13.85, "close_px": 13.94}, {"code": "601088", "name": "中国神华", "l3": "动力煤", "target": 0.0714285714285714, "shares": 1500, "cost": 71235.0, "base_px": 47.49, "prev_close": 48.96, "close_px": 49.75}, {"code": "601818", "name": "光大银行", "l3": "银行合并", "target": 0.0714285714285714, "shares": 23100, "cost": 71148.0, "base_px": 3.08, "prev_close": 3.16, "close_px": 3.18}, {"code": "601919", "name": "中远海控", "l3": "航运", "target": 0.0714285714285714, "shares": 4300, "cost": 71380.0, "base_px": 16.6, "prev_close": 16.88, "close_px": 16.98}, {"code": "001872", "name": "招商港口", "l3": "港口", "target": 0.0714285714285714, "shares": 2900, "cost": 71369.0, "base_px": 24.61, "prev_close": 24.61, "close_px": 24.61}, {"code": "601298", "name": "青岛港", "l3": "港口", "target": 0.0714285714285714, "shares": 7100, "cost": 71355.0, "base_px": 10.05, "prev_close": 10.05, "close_px": 10.05}, {"code": "601328", "name": "交通银行", "l3": "银行合并", "target": 0.0714285714285714, "shares": 9100, "cost": 71253.0, "base_px": 7.83, "prev_close": 7.83, "close_px": 7.83}, {"code": "600900", "name": "长江电力", "l3": "水力发电", "target": 0.0714285714285714, "shares": 2400, "cost": 69360.0, "base_px": 28.9, "prev_close": 29.61, "close_px": 29.61}, {"code": "600674", "name": "川投能源", "l3": "水力发电", "target": 0.0714285714285714, "shares": 4200, "cost": 71022.0, "base_px": 16.91, "prev_close": 16.91, "close_px": 16.91}, {"code": "003816", "name": "中国广核", "l3": "核力发电", "target": 0.0714285714285714, "shares": 16100, "cost": 71001.0, "base_px": 4.41, "prev_close": 4.41, "close_px": 4.41}, {"code": "601857", "name": "中国石油", "l3": "炼油化工", "target": 0.0714285714285714, "shares": 6100, "cost": 70699.0, "base_px": 11.59, "prev_close": 11.59, "close_px": 11.59}, {"code": "601985", "name": "中国核电", "l3": "核力发电", "target": 0.0714285714285714, "shares": 7700, "cost": 70609.0, "base_px": 9.17, "prev_close": 9.17, "close_px": 9.17}, {"code": "600188", "name": "兖矿能源", "l3": "动力煤", "target": 0.0714285714285714, "shares": 3500, "cost": 69825.0, "base_px": 19.95, "prev_close": 19.95, "close_px": 19.95}]};
-const CURVE = {"asof": "2026-12-25", "dates": ["2026-10-08", "2026-10-09", "2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"], "port": [0.0, 0.7102, 1.5998, 1.979, 3.8391, 2.7659, 2.952, 3.6901, 3.3016, 2.0042, 1.109, 0.6388, 2.1868, 2.9697, 2.6905, 5.0454, 6.0586, 5.8333, 5.4453, 4.3801, 1.8732, 3.1734, 3.9721, 2.674, 2.3515, 2.3737, 3.7557, 5.9948, 5.7447, 6.5976, 6.4744, 8.2797, 6.3605, 6.7791, 6.5752, 7.5597, 6.1228, 5.0293, 5.9425, 5.8174, 5.3049, 5.4825, 6.6656, 6.0441, 5.3727, 4.6122, 4.5716, 4.6112, 5.6919, 5.4189, 4.8995, 5.8984, 4.1159, 5.5613, 6.8475, 6.7457, 7.5942], "stocks": [{"code": "001872", "name": "招商港口", "ret": [0.0, 0.0813, 1.1784, 3.3726, 6.664, 0.9752, 0.8939, 3.0475, 2.9663, 0.8533, -3.2913, -3.8196, -1.8692, -0.6501, -1.5847, -1.0565, 2.7631, 3.8602, 3.5758, 2.6412, 1.9504, 3.0069, 4.2666, 1.8692, 1.9098, 2.7225, 4.3885, 8.5738, 8.1268, 9.8334, 11.9464, 12.0683, 10.5242, 12.9216, 10.9305, 11.5807, 9.6709, 10.4835, 11.54, 13.4905, 11.1743, 8.9801, 12.4746, 13.2466, 9.4271, 9.9553, 9.7115, 9.9147, 13.4092, 10.1991, 11.6619, 14.9533, 10.1178, 10.768, 14.1, 14.6688, 14.8314]}, {"code": "003816", "name": "中国广核", "ret": [0.0, 0.4535, 0.907, 0.4535, 3.1746, 3.1746, 4.0816, 4.5351, 3.4014, 3.1746, 2.9478, 3.4014, 3.4014, 4.7619, 3.6281, 11.1111, 8.6168, 7.9365, 7.0295, 6.3492, 5.6689, 7.7098, 8.1633, 6.1224, 4.5351, 5.2154, 5.8957, 8.6168, 6.1224, 6.8027, 5.2154, 8.8435, 4.9887, 4.5351, 4.9887, 4.7619, 4.3084, 5.4422, 7.9365, 5.2154, 6.3492, 6.8027, 10.4308, 10.2041, 10.6576, 9.9773, 10.4308, 8.8435, 10.8844, 9.5238, 6.3492, 5.8957, 2.2676, 4.7619, 5.4422, 7.7098, 7.9365]}, {"code": "600188", "name": "兖矿能源", "ret": [0.0, 2.6566, -1.203, -0.7519, 0.401, -5.1629, -5.1629, -3.3584, -5.9148, -6.2155, -9.2732, -8.2707, -8.1704, -6.5163, -9.0727, -5.7644, -3.0576, -5.3133, -8.2707, -9.2732, -14.787, -15.99, -12.5815, -13.3333, -12.5815, -14.5865, -13.8346, -10.1253, -12.6817, -12.782, -14.6366, -14.9373, -15.2381, -16.5915, -16.4411, -15.0877, -15.3885, -15.99, -14.787, -17.4937, -17.594, -20.3008, -18.2456, -15.8897, -15.7895, -14.4361, -13.5338, -12.7318, -12.5815, -9.1228, -9.5739, -9.5238, -9.8246, -8.2206, -8.6717, -9.7744, -10.2757]}, {"code": "600350", "name": "山东高速", "ret": [0.0, 3.1189, 6.1404, 5.5556, 7.6023, 7.115, 8.7719, 9.5517, 10.9162, 6.2378, 5.0682, 5.848, 6.6277, 8.4795, 8.9669, 9.6491, 9.8441, 10.1365, 9.6491, 8.8694, 5.3606, 8.2846, 10.039, 10.3314, 8.8694, 8.577, 9.3567, 11.5984, 10.5263, 13.9376, 14.9123, 15.9844, 12.3782, 13.9376, 14.6199, 13.6452, 11.6959, 8.2846, 6.7251, 6.1404, 3.4113, 5.4581, 6.0429, 5.0682, 1.8519, 0.8772, 0.3899, 2.729, 3.5088, 2.0468, 1.7544, 3.2164, 1.1696, 1.3645, 2.2417, 1.6569, 2.924]}, {"code": "600377", "name": "宁沪高速", "ret": [0.0, 2.2745, 4.5489, 4.7763, 5.2312, 4.3215, 4.1698, 4.7763, 3.5633, 1.9712, 1.8954, 0.7582, 3.1084, 4.7005, 4.3973, 5.6861, 4.8522, 4.8522, 5.2312, 3.6391, 2.5777, 5.2312, 5.8378, 5.6861, 5.0796, 5.0038, 6.975, 10.235, 11.1448, 12.2062, 11.4481, 10.8415, 10.5383, 10.3867, 9.2494, 10.3867, 7.8848, 5.7619, 7.8848, 10.6141, 8.7187, 10.3867, 9.1736, 8.7945, 6.8992, 6.4443, 6.141, 5.9136, 7.5057, 7.2024, 6.2168, 6.5201, 4.928, 5.6103, 6.975, 7.5057, 8.7187]}, {"code": "600674", "name": "川投能源", "ret": [0.0, 0.7688, 0.8279, 1.5376, 3.5482, 3.3708, 2.8977, 2.6611, 2.5429, 1.301, 2.7203, 1.8332, 3.7847, 4.7309, 4.8492, 6.4459, 5.7363, 4.0804, 4.0804, 2.8977, 1.2419, 4.9083, 4.2578, 3.4299, 3.4299, 3.6073, 5.4406, 8.3383, 9.4027, 10.4672, 10.0532, 13.1875, 9.5801, 10.1715, 9.107, 10.2898, 8.8114, 8.3383, 9.9349, 9.107, 9.107, 9.9349, 11.1768, 9.2253, 8.3383, 7.8652, 8.1609, 8.3383, 10.2306, 11.6499, 9.4027, 10.1715, 6.919, 7.806, 9.107, 9.6984, 9.521]}, {"code": "600900", "name": "长江电力", "ret": [0.0, 0.3114, 1.6609, 0.8651, 1.9031, 2.4221, 1.6609, 2.2145, 2.7336, 2.3183, 3.1834, 1.9031, 3.3218, 3.218, 1.7301, 3.7716, 2.9066, 2.0761, 3.3218, 2.6644, 1.3149, 3.4948, 3.218, 2.6644, 2.0069, 2.4567, 3.4948, 5.5017, 5.8824, 6.1592, 6.8512, 9.4118, 8.4775, 9.481, 10.5882, 10.0346, 8.0277, 7.3702, 8.1661, 7.0588, 7.2664, 7.7855, 7.7855, 5.5363, 5.1903, 4.8443, 6.0208, 5.8824, 5.9516, 6.1246, 5.0865, 5.3287, 4.0484, 5.6747, 6.2976, 6.9896, 7.1972]}, {"code": "601088", "name": "中国神华", "ret": [0.0, 1.9162, 3.9798, 4.2114, 6.4435, 6.5487, 7.3489, 8.4439, 8.0227, 3.7482, 5.159, 5.7065, 5.6012, 3.9798, 4.5483, 8.6966, 9.4757, 9.1598, 9.4967, 7.3489, 0.6317, 2.211, 4.3799, 2.7585, 3.1796, 3.0954, 5.2853, 6.6751, 6.4856, 6.7383, 7.012, 9.4967, 7.4542, 7.2015, 9.1177, 11.6024, 7.0962, 6.0223, 5.2222, 4.6536, 4.2956, 4.5694, 5.0748, 4.2325, 5.0537, 4.064, 6.2118, 4.4852, 5.0958, 6.0434, 5.7065, 7.37, 5.6012, 7.5595, 9.4336, 8.1701, 8.7597]}, {"code": "601298", "name": "青岛港", "ret": [0.0, -0.0995, -2.1891, -2.5871, 1.393, -0.6965, -1.6915, -0.6965, -1.4925, -1.4925, -5.7711, -5.5721, -5.9701, -4.7761, -3.9801, -3.9801, -0.398, -1.4925, -2.5871, -2.8856, -3.6816, -2.9851, -3.0846, -2.5871, -3.0846, -4.1791, -3.8806, -2.1891, -1.194, -0.6965, 0.199, 1.6915, -0.199, -0.398, -1.4925, 0.0, 1.2935, -0.398, 1.0945, 1.6915, 1.791, 2.9851, 4.4776, 4.4776, 2.7861, 1.4925, 2.3881, 4.2786, 6.7662, 5.6716, 5.9701, 7.5622, 6.2687, 7.5622, 10.2488, 10.2488, 14.0299]}, {"code": "601328", "name": "交通银行", "ret": [0.0, -0.6386, 0.7663, 1.9157, 2.1711, 3.9591, 3.3206, 5.1086, 5.1086, 5.364, 4.8531, 2.8097, 5.364, 6.5134, 5.4917, 9.3231, 10.2171, 9.4508, 7.152, 5.364, 4.7254, 6.0026, 7.9183, 7.4074, 7.5351, 7.9183, 9.5785, 11.3665, 11.4943, 11.622, 11.7497, 14.6871, 14.0485, 14.6871, 16.7305, 18.3908, 15.198, 12.0051, 13.6654, 13.2822, 13.6654, 14.4317, 14.6871, 11.8774, 10.9834, 11.622, 10.3448, 8.6845, 7.152, 8.8123, 8.046, 9.9617, 8.8123, 10.8557, 12.1328, 11.7497, 13.5377]}, {"code": "601818", "name": "光大银行", "ret": [0.0, -0.6494, 1.6234, 0.0, 0.3247, -0.3247, 0.6494, 0.974, -0.3247, -0.974, -2.2727, -2.9221, -1.6234, 0.0, 0.0, 0.3247, 0.6494, 1.9481, 3.5714, 3.2468, 1.6234, 2.5974, 3.2468, 3.5714, 2.2727, 2.5974, 4.5455, 6.1688, 6.1688, 6.1688, 4.8701, 5.5195, 5.8442, 5.8442, 6.4935, 6.4935, 6.4935, 4.8701, 3.8961, 3.5714, 3.5714, 3.5714, 3.5714, 3.5714, 5.8442, 5.5195, 2.5974, 5.5195, 4.8701, 3.2468, 3.5714, 3.2468, 2.5974, 4.2208, 4.5455, 3.8961, 4.5455]}, {"code": "601857", "name": "中国石油", "ret": [0.0, 0.0863, 2.6747, 5.6946, 8.283, 8.6281, 10.0949, 9.5772, 10.8714, 8.3693, 9.5772, 10.0086, 15.4443, 13.8913, 14.409, 18.1191, 19.4133, 20.9664, 20.7938, 17.5151, 8.1967, 9.5772, 8.887, 1.9845, 2.8473, 3.7964, 6.9025, 7.5928, 6.9888, 8.4556, 8.9733, 14.0638, 8.1104, 6.5574, 6.126, 10.0949, 7.9379, 7.2476, 8.283, 9.1458, 8.5418, 7.5065, 9.2321, 8.1967, 10.6126, 5.0906, 4.0552, 2.6747, 4.3141, 4.4866, 4.4003, 6.3848, 6.0397, 8.4556, 10.2675, 7.9379, 9.2321]}, {"code": "601919", "name": "中远海控", "ret": [0.0, 0.4217, 1.6265, 3.253, 4.2169, 1.988, 1.6867, 0.7831, 0.1807, 0.1807, -2.1084, -4.5181, -1.4458, -0.0602, -0.8434, 0.4217, 7.4699, 8.253, 7.2892, 8.012, 6.5663, 5.241, 4.3976, 1.9277, 2.5904, 1.6867, 2.5904, 3.9157, 4.8795, 5.9036, 5.1205, 6.8072, 6.2651, 6.988, 4.3976, 6.506, 5.3012, 5.5422, 6.988, 8.4337, 7.4096, 7.9518, 9.3373, 9.2169, 7.3494, 5.7229, 4.9398, 4.759, 5.0, 3.9759, 4.4578, 6.8675, 6.0843, 8.6747, 10.7229, 10.7229, 10.8434]}, {"code": "601985", "name": "中国核电", "ret": [0.0, -0.6543, 0.0, -0.4362, 2.7263, 2.6172, 2.8353, 4.3621, 3.9258, 3.3806, 2.9444, 1.8539, 3.2715, 3.5987, 5.3435, 8.3969, 6.8702, 6.2159, 6.325, 5.2345, 4.7983, 5.2345, 6.8702, 5.6707, 4.3621, 5.3435, 5.9978, 8.0698, 7.4155, 7.9607, 7.3064, 8.8332, 6.6521, 9.5965, 8.0698, 7.6336, 7.7426, 5.6707, 6.9793, 6.7612, 6.7612, 6.8702, 8.3969, 7.0883, 6.2159, 5.6707, 6.325, 5.4526, 7.8517, 6.325, 5.7797, 4.9073, 2.7263, 3.0534, 3.3806, 3.5987, 4.9073]}]};
+const CURVE = {"asof": "2026-12-30", "dates": ["2026-10-08", "2026-10-09", "2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-28", "2026-12-29", "2026-12-30"], "port": [0.0, 0.7102, 1.5998, 1.979, 3.8391, 2.7659, 2.952, 3.6901, 3.3016, 2.0042, 1.109, 0.6388, 2.1868, 2.9697, 2.6905, 5.0454, 6.0586, 5.8333, 5.4453, 4.3801, 1.8732, 3.1734, 3.9721, 2.674, 2.3515, 2.3737, 3.7557, 5.9948, 5.7447, 6.5976, 6.4744, 8.2797, 6.3605, 6.7791, 6.5752, 7.5597, 6.1228, 5.0293, 5.9425, 5.8174, 5.3049, 5.4825, 6.6656, 6.0441, 5.3727, 4.6122, 4.5716, 4.6112, 5.6919, 5.4189, 4.8995, 5.8984, 4.1159, 5.5613, 6.8475, 6.7457, 7.8866, 9.2195, 8.936, 10.4855], "stocks": [{"code": "001872", "name": "招商港口", "ret": [0.0, 0.0813, 1.1784, 3.3726, 6.664, 0.9752, 0.8939, 3.0475, 2.9663, 0.8533, -3.2913, -3.8196, -1.8692, -0.6501, -1.5847, -1.0565, 2.7631, 3.8602, 3.5758, 2.6412, 1.9504, 3.0069, 4.2666, 1.8692, 1.9098, 2.7225, 4.3885, 8.5738, 8.1268, 9.8334, 11.9464, 12.0683, 10.5242, 12.9216, 10.9305, 11.5807, 9.6709, 10.4835, 11.54, 13.4905, 11.1743, 8.9801, 12.4746, 13.2466, 9.4271, 9.9553, 9.7115, 9.9147, 13.4092, 10.1991, 11.6619, 14.9533, 10.1178, 10.768, 14.1, 14.6688, 17.8383, 20.4795, 19.9919, 20.195]}, {"code": "003816", "name": "中国广核", "ret": [0.0, 0.4535, 0.907, 0.4535, 3.1746, 3.1746, 4.0816, 4.5351, 3.4014, 3.1746, 2.9478, 3.4014, 3.4014, 4.7619, 3.6281, 11.1111, 8.6168, 7.9365, 7.0295, 6.3492, 5.6689, 7.7098, 8.1633, 6.1224, 4.5351, 5.2154, 5.8957, 8.6168, 6.1224, 6.8027, 5.2154, 8.8435, 4.9887, 4.5351, 4.9887, 4.7619, 4.3084, 5.4422, 7.9365, 5.2154, 6.3492, 6.8027, 10.4308, 10.2041, 10.6576, 9.9773, 10.4308, 8.8435, 10.8844, 9.5238, 6.3492, 5.8957, 2.2676, 4.7619, 5.4422, 7.7098, 8.39, 9.9773, 9.5238, 11.1111]}, {"code": "600188", "name": "兖矿能源", "ret": [0.0, 2.6566, -1.203, -0.7519, 0.401, -5.1629, -5.1629, -3.3584, -5.9148, -6.2155, -9.2732, -8.2707, -8.1704, -6.5163, -9.0727, -5.7644, -3.0576, -5.3133, -8.2707, -9.2732, -14.787, -15.99, -12.5815, -13.3333, -12.5815, -14.5865, -13.8346, -10.1253, -12.6817, -12.782, -14.6366, -14.9373, -15.2381, -16.5915, -16.4411, -15.0877, -15.3885, -15.99, -14.787, -17.4937, -17.594, -20.3008, -18.2456, -15.8897, -15.7895, -14.4361, -13.5338, -12.7318, -12.5815, -9.1228, -9.5739, -9.5238, -9.8246, -8.2206, -8.6717, -9.7744, -10.8271, -10.2256, -11.5789, -9.7243]}, {"code": "600350", "name": "山东高速", "ret": [0.0, 3.1189, 6.1404, 5.5556, 7.6023, 7.115, 8.7719, 9.5517, 10.9162, 6.2378, 5.0682, 5.848, 6.6277, 8.4795, 8.9669, 9.6491, 9.8441, 10.1365, 9.6491, 8.8694, 5.3606, 8.2846, 10.039, 10.3314, 8.8694, 8.577, 9.3567, 11.5984, 10.5263, 13.9376, 14.9123, 15.9844, 12.3782, 13.9376, 14.6199, 13.6452, 11.6959, 8.2846, 6.7251, 6.1404, 3.4113, 5.4581, 6.0429, 5.0682, 1.8519, 0.8772, 0.3899, 2.729, 3.5088, 2.0468, 1.7544, 3.2164, 1.1696, 1.3645, 2.2417, 1.6569, 4.0936, 5.3606, 5.2632, 4.8733]}, {"code": "600377", "name": "宁沪高速", "ret": [0.0, 2.2745, 4.5489, 4.7763, 5.2312, 4.3215, 4.1698, 4.7763, 3.5633, 1.9712, 1.8954, 0.7582, 3.1084, 4.7005, 4.3973, 5.6861, 4.8522, 4.8522, 5.2312, 3.6391, 2.5777, 5.2312, 5.8378, 5.6861, 5.0796, 5.0038, 6.975, 10.235, 11.1448, 12.2062, 11.4481, 10.8415, 10.5383, 10.3867, 9.2494, 10.3867, 7.8848, 5.7619, 7.8848, 10.6141, 8.7187, 10.3867, 9.1736, 8.7945, 6.8992, 6.4443, 6.141, 5.9136, 7.5057, 7.2024, 6.2168, 6.5201, 4.928, 5.6103, 6.975, 7.5057, 8.7187, 9.9318, 9.0978, 10.0076]}, {"code": "600674", "name": "川投能源", "ret": [0.0, 0.7688, 0.8279, 1.5376, 3.5482, 3.3708, 2.8977, 2.6611, 2.5429, 1.301, 2.7203, 1.8332, 3.7847, 4.7309, 4.8492, 6.4459, 5.7363, 4.0804, 4.0804, 2.8977, 1.2419, 4.9083, 4.2578, 3.4299, 3.4299, 3.6073, 5.4406, 8.3383, 9.4027, 10.4672, 10.0532, 13.1875, 9.5801, 10.1715, 9.107, 10.2898, 8.8114, 8.3383, 9.9349, 9.107, 9.107, 9.9349, 11.1768, 9.2253, 8.3383, 7.8652, 8.1609, 8.3383, 10.2306, 11.6499, 9.4027, 10.1715, 6.919, 7.806, 9.107, 9.6984, 9.4619, 11.1177, 11.6499, 12.3596]}, {"code": "600900", "name": "长江电力", "ret": [0.0, 0.3114, 1.6609, 0.8651, 1.9031, 2.4221, 1.6609, 2.2145, 2.7336, 2.3183, 3.1834, 1.9031, 3.3218, 3.218, 1.7301, 3.7716, 2.9066, 2.0761, 3.3218, 2.6644, 1.3149, 3.4948, 3.218, 2.6644, 2.0069, 2.4567, 3.4948, 5.5017, 5.8824, 6.1592, 6.8512, 9.4118, 8.4775, 9.481, 10.5882, 10.0346, 8.0277, 7.3702, 8.1661, 7.0588, 7.2664, 7.7855, 7.7855, 5.5363, 5.1903, 4.8443, 6.0208, 5.8824, 5.9516, 6.1246, 5.0865, 5.3287, 4.0484, 5.6747, 6.2976, 6.9896, 6.955, 7.6817, 7.3356, 8.5467]}, {"code": "601088", "name": "中国神华", "ret": [0.0, 1.9162, 3.9798, 4.2114, 6.4435, 6.5487, 7.3489, 8.4439, 8.0227, 3.7482, 5.159, 5.7065, 5.6012, 3.9798, 4.5483, 8.6966, 9.4757, 9.1598, 9.4967, 7.3489, 0.6317, 2.211, 4.3799, 2.7585, 3.1796, 3.0954, 5.2853, 6.6751, 6.4856, 6.7383, 7.012, 9.4967, 7.4542, 7.2015, 9.1177, 11.6024, 7.0962, 6.0223, 5.2222, 4.6536, 4.2956, 4.5694, 5.0748, 4.2325, 5.0537, 4.064, 6.2118, 4.4852, 5.0958, 6.0434, 5.7065, 7.37, 5.6012, 7.5595, 9.4336, 8.1701, 8.7176, 8.9282, 8.5913, 11.1602]}, {"code": "601298", "name": "青岛港", "ret": [0.0, -0.0995, -2.1891, -2.5871, 1.393, -0.6965, -1.6915, -0.6965, -1.4925, -1.4925, -5.7711, -5.5721, -5.9701, -4.7761, -3.9801, -3.9801, -0.398, -1.4925, -2.5871, -2.8856, -3.6816, -2.9851, -3.0846, -2.5871, -3.0846, -4.1791, -3.8806, -2.1891, -1.194, -0.6965, 0.199, 1.6915, -0.199, -0.398, -1.4925, 0.0, 1.2935, -0.398, 1.0945, 1.6915, 1.791, 2.9851, 4.4776, 4.4776, 2.7861, 1.4925, 2.3881, 4.2786, 6.7662, 5.6716, 5.9701, 7.5622, 6.2687, 7.5622, 10.2488, 10.2488, 14.1294, 15.5224, 15.1244, 17.7114]}, {"code": "601328", "name": "交通银行", "ret": [0.0, -0.6386, 0.7663, 1.9157, 2.1711, 3.9591, 3.3206, 5.1086, 5.1086, 5.364, 4.8531, 2.8097, 5.364, 6.5134, 5.4917, 9.3231, 10.2171, 9.4508, 7.152, 5.364, 4.7254, 6.0026, 7.9183, 7.4074, 7.5351, 7.9183, 9.5785, 11.3665, 11.4943, 11.622, 11.7497, 14.6871, 14.0485, 14.6871, 16.7305, 18.3908, 15.198, 12.0051, 13.6654, 13.2822, 13.6654, 14.4317, 14.6871, 11.8774, 10.9834, 11.622, 10.3448, 8.6845, 7.152, 8.8123, 8.046, 9.9617, 8.8123, 10.8557, 12.1328, 11.7497, 13.0268, 13.5377, 14.1762, 17.4968]}, {"code": "601818", "name": "光大银行", "ret": [0.0, -0.6494, 1.6234, 0.0, 0.3247, -0.3247, 0.6494, 0.974, -0.3247, -0.974, -2.2727, -2.9221, -1.6234, 0.0, 0.0, 0.3247, 0.6494, 1.9481, 3.5714, 3.2468, 1.6234, 2.5974, 3.2468, 3.5714, 2.2727, 2.5974, 4.5455, 6.1688, 6.1688, 6.1688, 4.8701, 5.5195, 5.8442, 5.8442, 6.4935, 6.4935, 6.4935, 4.8701, 3.8961, 3.5714, 3.5714, 3.5714, 3.5714, 3.5714, 5.8442, 5.5195, 2.5974, 5.5195, 4.8701, 3.2468, 3.5714, 3.2468, 2.5974, 4.2208, 4.5455, 3.8961, 4.5455, 4.8701, 5.5195, 6.8182]}, {"code": "601857", "name": "中国石油", "ret": [0.0, 0.0863, 2.6747, 5.6946, 8.283, 8.6281, 10.0949, 9.5772, 10.8714, 8.3693, 9.5772, 10.0086, 15.4443, 13.8913, 14.409, 18.1191, 19.4133, 20.9664, 20.7938, 17.5151, 8.1967, 9.5772, 8.887, 1.9845, 2.8473, 3.7964, 6.9025, 7.5928, 6.9888, 8.4556, 8.9733, 14.0638, 8.1104, 6.5574, 6.126, 10.0949, 7.9379, 7.2476, 8.283, 9.1458, 8.5418, 7.5065, 9.2321, 8.1967, 10.6126, 5.0906, 4.0552, 2.6747, 4.3141, 4.4866, 4.4003, 6.3848, 6.0397, 8.4556, 10.2675, 7.9379, 9.2321, 11.2166, 10.44, 12.5971]}, {"code": "601919", "name": "中远海控", "ret": [0.0, 0.4217, 1.6265, 3.253, 4.2169, 1.988, 1.6867, 0.7831, 0.1807, 0.1807, -2.1084, -4.5181, -1.4458, -0.0602, -0.8434, 0.4217, 7.4699, 8.253, 7.2892, 8.012, 6.5663, 5.241, 4.3976, 1.9277, 2.5904, 1.6867, 2.5904, 3.9157, 4.8795, 5.9036, 5.1205, 6.8072, 6.2651, 6.988, 4.3976, 6.506, 5.3012, 5.5422, 6.988, 8.4337, 7.4096, 7.9518, 9.3373, 9.2169, 7.3494, 5.7229, 4.9398, 4.759, 5.0, 3.9759, 4.4578, 6.8675, 6.0843, 8.6747, 10.7229, 10.7229, 10.4217, 13.5542, 13.5542, 15.9639]}, {"code": "601985", "name": "中国核电", "ret": [0.0, -0.6543, 0.0, -0.4362, 2.7263, 2.6172, 2.8353, 4.3621, 3.9258, 3.3806, 2.9444, 1.8539, 3.2715, 3.5987, 5.3435, 8.3969, 6.8702, 6.2159, 6.325, 5.2345, 4.7983, 5.2345, 6.8702, 5.6707, 4.3621, 5.3435, 5.9978, 8.0698, 7.4155, 7.9607, 7.3064, 8.8332, 6.6521, 9.5965, 8.0698, 7.6336, 7.7426, 5.6707, 6.9793, 6.7612, 6.7612, 6.8702, 8.3969, 7.0883, 6.2159, 5.6707, 6.325, 5.4526, 7.8517, 6.325, 5.7797, 4.9073, 2.7263, 3.0534, 3.3806, 3.5987, 6.1069, 7.6336, 6.8702, 8.2879]}]};
 
 const SYM = c => (c[0] === '6' ? 'sh' : 'sz') + c;
 function apply() {
@@ -102,6 +106,9 @@ function apply() {
     vals[r.code] = {p, q, val, pval}; mv += val; prevMv += pval; dayPnl += r.shares * (p - q);
   }
   const total = mv + DATA.cash, prevTotal = prevMv + DATA.cash;
+  const qdate = tstr && tstr.length >= 8 ? tstr.slice(0,4) + '-' + tstr.slice(4,6) + '-' + tstr.slice(6,8) : '';
+  if (typeof updateCurveLive === 'function') updateCurveLive(total, vals, qdate);
+  if (typeof updateIntradayLive === 'function') updateIntradayLive(total, vals, qdate, tstr);
   const tb = document.getElementById('tb');
   for (const r of DATA.rows) {
     const x = vals[r.code], aw = x.val / total, paw = x.pval / prevTotal, dw = aw - paw;
@@ -157,7 +164,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 
 
 const CHART_COLORS = ['#1e8449','#c0392b','#2c7fb8','#8e44ad','#d35400','#16a085','#7f8c8d','#e67e22','#2c3e50','#c2185b','#00897b','#5d4037','#f39c12','#6a1b9a'];
-const chartState = {selected: new Set()};
+const chartState = {selected: new Set(), mode: 'intraday'};
+let INTRADAY = {date: '', times: [], port: [], stocks: [], asof: ''};
+let LAST_LIVE = null;
+let minuteLoading = false;
 
 function chartColor(i) { return CHART_COLORS[i % CHART_COLORS.length]; }
 function stockColor(code) {
@@ -171,6 +181,12 @@ function fmtPct(v, digits) {
   return (n >= 0 ? '+' : '') + n.toFixed(d) + '%';
 }
 function fmtDate(s) { return String(s).slice(5); }
+function fmtMinute(t) { return String(t).slice(0, 2) + ':' + String(t).slice(2, 4); }
+function fmtDate8(s) {
+  const u = String(s);
+  return u.length >= 8 ? u.slice(0, 4) + '-' + u.slice(4, 6) + '-' + u.slice(6, 8) : '';
+}
+function round4(v) { return Math.round(Number(v) * 10000) / 10000; }
 
 function fitCanvas(cv) {
   const r = cv.getBoundingClientRect();
@@ -187,7 +203,7 @@ function fitCanvas(cv) {
   return {ctx, w, h, x0: 48, x1: w - 10, y0: 12, y1: h - 26};
 }
 function chartBounds(seriesList) {
-  let lo = 0, hi = 0;
+  let lo = Infinity, hi = -Infinity;
   for (const vals of seriesList) {
     for (const v of vals) {
       const n = Number(v);
@@ -196,7 +212,8 @@ function chartBounds(seriesList) {
       if (n > hi) hi = n;
     }
   }
-  if (hi - lo < 0.01) { lo -= 1; hi += 1; }
+  if (!isFinite(lo) || !isFinite(hi)) return [0, 1];
+  if (hi - lo < 0.01) { lo -= 0.5; hi += 0.5; }
   const pad = (hi - lo) * 0.12;
   return [lo - pad, hi + pad];
 }
@@ -207,7 +224,7 @@ function xOf(box, i, n) {
 function yOf(box, v, lo, hi) {
   return box.y0 + (hi - v) / (hi - lo) * (box.y1 - box.y0);
 }
-function drawFrame(ctx, box, dates, lo, hi) {
+function drawFrame(ctx, box, dates, lo, hi, intraday) {
   ctx.font = '11px Microsoft YaHei,sans-serif';
   ctx.textBaseline = 'middle';
   for (let i = 0; i <= 4; i++) {
@@ -235,7 +252,7 @@ function drawFrame(ctx, box, dates, lo, hi) {
   for (const idx of idxs) {
     const x = xOf(box, idx, n);
     ctx.textAlign = idx === 0 ? 'left' : (idx === n - 1 ? 'right' : 'center');
-    ctx.fillText(fmtDate(dates[idx]), x, box.y1 + 7);
+    ctx.fillText(intraday ? dates[idx] : fmtDate(dates[idx]), x, box.y1 + 7);
   }
 }
 function drawLine(ctx, box, vals, lo, hi, color, fill) {
@@ -287,12 +304,21 @@ function idxForEvent(cv, ev) {
   const w = Math.max(260, Math.round(r.width || 360));
   const x = ev.clientX - r.left;
   const x0 = 48, x1 = w - 10;
-  const n = (CURVE.dates || []).length;
+  const n = currentSeries() ? currentSeries().dates.length : 0;
   if (n < 1 || x < x0 - 8 || x > x1 + 8) return null;
   if (n === 1) return 0;
   return Math.max(0, Math.min(n - 1, Math.round((x - x0) / (x1 - x0) * (n - 1))));
 }
 function hideTip(tip) { if (tip) tip.style.display = 'none'; }
+
+function currentSeries() {
+  if (chartState.mode === 'intraday') {
+    if (!INTRADAY || !INTRADAY.times.length) return null;
+    return {dates: INTRADAY.times, port: INTRADAY.port, stocks: INTRADAY.stocks, asof: INTRADAY.asof, intra: true, date: INTRADAY.date};
+  }
+  if (!CURVE || !CURVE.dates || !CURVE.dates.length) return null;
+  return {dates: CURVE.dates, port: CURVE.port, stocks: CURVE.stocks, asof: CURVE.asof, intra: false, date: ''};
+}
 
 function drawPortfolioChart(hoverIdx) {
   const cv = document.getElementById('portChart');
@@ -301,26 +327,31 @@ function drawPortfolioChart(hoverIdx) {
   const box = {x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1};
   const tip = document.getElementById('portTip');
   const end = document.getElementById('portEnd');
-  if (!CURVE.dates || !CURVE.dates.length) {
+  const src = currentSeries();
+  if (!src || !src.port || !src.port.length) {
     c.ctx.fillStyle = '#999'; c.ctx.font = '12px Microsoft YaHei,sans-serif';
-    c.ctx.textAlign = 'center'; c.ctx.fillText('暂无曲线数据', c.w / 2, c.h / 2);
+    c.ctx.textAlign = 'center';
+    c.ctx.fillText(chartState.mode === 'intraday' ? '分时数据加载中...' : '暂无曲线数据', c.w / 2, c.h / 2);
     if (end) end.textContent = '';
     hideTip(tip);
     return;
   }
-  const vals = CURVE.port;
+  const vals = src.port;
   const [lo, hi] = chartBounds([vals]);
-  drawFrame(c.ctx, box, CURVE.dates, lo, hi);
+  drawFrame(c.ctx, box, src.dates, lo, hi, src.intra);
   drawLine(c.ctx, box, vals, lo, hi, '#1e8449', true);
   if (end) {
-    end.textContent = '至 ' + CURVE.asof + '  ' + fmtPct(vals[vals.length - 1]);
+    end.textContent = '至 ' + src.asof + '  ' + fmtPct(vals[vals.length - 1]);
     end.style.color = vals[vals.length - 1] >= 0 ? '#c0392b' : '#2c7fb8';
   }
+  const asof = document.getElementById('curveAsof');
+  if (asof) asof.textContent = src.asof;
   if (hoverIdx !== null && hoverIdx !== undefined && vals.length > 1) {
     const idx = Math.max(0, Math.min(vals.length - 1, hoverIdx));
     hoverPoint(c.ctx, box, idx, vals, lo, hi, '#1e8449');
     if (tip) {
-      tip.innerHTML = '<b>' + CURVE.dates[idx] + '</b><br>总收益 <b>' + fmtPct(vals[idx]) + '</b>';
+      const label = src.intra ? (INTRADAY.date + ' ' + src.dates[idx]) : src.dates[idx];
+      tip.innerHTML = '<b>' + label + '</b><br>累计收益 <b>' + fmtPct(vals[idx]) + '</b>';
       placeTip(tip, cv, idx, vals.length);
     }
   } else {
@@ -344,29 +375,31 @@ function drawStockChart(hoverIdx) {
   const box = {x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1};
   const tip = document.getElementById('stockTip');
   const end = document.getElementById('stockEnd');
-  const selected = (CURVE.stocks || []).filter(s => chartState.selected.has(s.code));
+  const src = currentSeries();
+  const selected = src ? (src.stocks || []).filter(s => chartState.selected.has(s.code)) : [];
   updateStockLegend(selected);
-  if (!CURVE.dates || !CURVE.dates.length || !selected.length) {
+  if (!src || !selected.length) {
     c.ctx.fillStyle = '#999';
     c.ctx.font = '12px Microsoft YaHei,sans-serif';
     c.ctx.textAlign = 'center';
-    c.ctx.fillText(selected.length ? '暂无曲线数据' : '选择个股查看曲线', c.w / 2, c.h / 2);
-    if (end) end.textContent = selected.length ? '' : '未选择';
+    c.ctx.fillText(!src ? (chartState.mode === 'intraday' ? '分时数据加载中...' : '暂无曲线数据') : '选择个股查看曲线', c.w / 2, c.h / 2);
+    if (end) end.textContent = !src ? '' : '未选择';
     hideTip(tip);
     return;
   }
   const [lo, hi] = chartBounds(selected.map(s => s.ret));
-  drawFrame(c.ctx, box, CURVE.dates, lo, hi);
+  drawFrame(c.ctx, box, src.dates, lo, hi, src.intra);
   for (const s of selected) drawLine(c.ctx, box, s.ret, lo, hi, stockColor(s.code), false);
-  if (end) end.textContent = selected.length + '只 · ' + CURVE.asof;
-  if (hoverIdx !== null && hoverIdx !== undefined && CURVE.dates.length > 1) {
-    const idx = Math.max(0, Math.min(CURVE.dates.length - 1, hoverIdx));
+  if (end) end.textContent = selected.length + '只 · ' + (src.intra ? '分时 ' : '') + src.asof;
+  if (hoverIdx !== null && hoverIdx !== undefined && src.dates.length > 1) {
+    const idx = Math.max(0, Math.min(src.dates.length - 1, hoverIdx));
     for (const s of selected) hoverPoint(c.ctx, box, idx, s.ret, lo, hi, stockColor(s.code));
     if (tip) {
-      tip.innerHTML = '<b>' + CURVE.dates[idx] + '</b><br>' + selected.map(s =>
+      const label = src.intra ? (INTRADAY.date + ' ' + src.dates[idx]) : src.dates[idx];
+      tip.innerHTML = '<b>' + label + '</b><br>' + selected.map(s =>
         '<span style="color:' + stockColor(s.code) + '">●</span> ' + s.name + ' ' + fmtPct(s.ret[idx])
       ).join('<br>');
-      placeTip(tip, cv, idx, CURVE.dates.length);
+      placeTip(tip, cv, idx, src.dates.length);
     }
   } else {
     hideTip(tip);
@@ -401,6 +434,159 @@ function setupStockChips() {
     drawStockChart(null);
   });
 }
+
+function setupTabs() {
+  const tabs = document.querySelectorAll('.chart-tab');
+  for (const b of tabs) {
+    b.addEventListener('click', () => {
+      chartState.mode = b.dataset.mode;
+      for (const t of tabs) t.classList.toggle('on', t.dataset.mode === chartState.mode);
+      if (chartState.mode === 'intraday' && (!INTRADAY || !INTRADAY.times.length)) loadMinuteData();
+      drawPortfolioChart(null);
+      drawStockChart(null);
+    });
+  }
+}
+
+function buildIntraday(results) {
+  const valid = results.filter(x => x.times && x.times.length);
+  if (!valid.length) return {date: '', times: [], port: [], stocks: [], asof: ''};
+  const date = (valid.find(x => x.date) || {}).date || '';
+  const timeSet = new Set();
+  for (const r of valid) for (const t of r.times) timeSet.add(t);
+  const times = [...timeSet].sort();
+  const prices = {};
+  for (const r of valid) {
+    const arr = times.map(t => r.rows[t]);
+    let first = arr.find(v => v !== undefined && v !== null);
+    if (first === undefined) first = null;
+    for (let i = 0; i < arr.length; i++) if (arr[i] === undefined || arr[i] === null) arr[i] = i ? arr[i - 1] : first;
+    for (let i = arr.length - 1; i >= 0; i--) if (arr[i] === undefined || arr[i] === null) arr[i] = i < arr.length - 1 ? arr[i + 1] : first;
+    prices[r.code] = arr;
+  }
+  const stocks = DATA.rows.map(row => {
+    let px = prices[row.code] || [];
+    if (!px.length) px = times.map(() => row.base_px);
+    return {
+      code: row.code,
+      name: row.name,
+      ret: px.map(p => p === null || p === undefined ? 0 : round4((p / row.base_px - 1) * 100)),
+    };
+  });
+  const port = times.map((t, i) => {
+    let total = DATA.cash;
+    for (const row of DATA.rows) {
+      const arr = prices[row.code];
+      const p = arr && arr[i] !== undefined && arr[i] !== null ? arr[i] : row.base_px;
+      total += row.shares * p;
+    }
+    return round4((total / DATA.capital - 1) * 100);
+  });
+  const last = times[times.length - 1];
+  return {
+    date,
+    times: times.map(fmtMinute),
+    port,
+    stocks,
+    asof: (date ? date.slice(5) + ' ' : '') + fmtMinute(last),
+  };
+}
+
+async function loadMinuteData() {
+  if (minuteLoading) return;
+  minuteLoading = true;
+  try {
+    const results = await Promise.all(DATA.rows.map(async row => {
+      const sym = SYM(row.code);
+      const url = 'https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=' + sym + '&_=' + Date.now();
+      try {
+        const res = await fetch(url, {cache: 'no-store'});
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const j = await res.json();
+        const d = j.data && j.data[sym] && j.data[sym].data;
+        if (!d) return {code: row.code, date: '', times: [], rows: {}};
+        const rows = {}, times = [];
+        for (const line of (d.data || [])) {
+          const p = String(line).trim().split(/\s+/);
+          const t = p[0], px = parseFloat(p[1]);
+          if (/^\d{4}$/.test(t) && isFinite(px) && px > 0 && rows[t] === undefined) {
+            rows[t] = px;
+            times.push(t);
+          }
+        }
+        return {code: row.code, date: fmtDate8(d.date), times, rows};
+      } catch (err) {
+        console.log('minute stock failed', row.code, err);
+        return {code: row.code, date: '', times: [], rows: {}};
+      }
+    }));
+    INTRADAY = buildIntraday(results);
+    if (LAST_LIVE && INTRADAY.times.length) {
+      updateIntradayLive(LAST_LIVE.total, LAST_LIVE.vals, LAST_LIVE.qdate, LAST_LIVE.tstr);
+    }
+    drawPortfolioChart(null);
+    drawStockChart(null);
+  } catch (e) {
+    console.log('minute fetch failed', e);
+    drawPortfolioChart(null);
+    drawStockChart(null);
+  } finally {
+    minuteLoading = false;
+  }
+}
+
+function updateIntradayLive(total, vals, qdate, tstr) {
+  LAST_LIVE = {total, vals, qdate, tstr};
+  if (!INTRADAY || !INTRADAY.times.length) return;
+  const d = qdate || INTRADAY.date;
+  if (d && INTRADAY.date && d !== INTRADAY.date) { loadMinuteData(); return; }
+  if (!tstr || tstr.length < 12) return;
+  const t = tstr.slice(8, 10) + ':' + tstr.slice(10, 12);
+  const last = INTRADAY.times[INTRADAY.times.length - 1];
+  if (t < last) return;
+  if (t > last) {
+    INTRADAY.times.push(t);
+    INTRADAY.port.push(0);
+    for (const s of INTRADAY.stocks) s.ret.push(s.ret[s.ret.length - 1] || 0);
+  }
+  const idx = INTRADAY.times.length - 1;
+  INTRADAY.port[idx] = round4((total / DATA.capital - 1) * 100);
+  for (const s of INTRADAY.stocks) {
+    const row = DATA.rows.find(r => r.code === s.code);
+    const v = vals[s.code];
+    if (row && v && isFinite(v.p) && v.p > 0) s.ret[idx] = round4((v.p / row.base_px - 1) * 100);
+  }
+  INTRADAY.asof = (INTRADAY.date ? INTRADAY.date.slice(5) + ' ' : '') + t;
+  if (chartState.mode === 'intraday') {
+    drawPortfolioChart(null);
+    drawStockChart(null);
+  }
+}
+
+function updateCurveLive(total, vals, qdate) {
+  if (!CURVE || !CURVE.dates || !CURVE.dates.length) return;
+  const lastDate = CURVE.dates[CURVE.dates.length - 1];
+  const d = qdate || lastDate;
+  if (d < lastDate) return;
+  if (d > lastDate) {
+    CURVE.dates.push(d);
+    CURVE.port.push(0);
+    for (const s of CURVE.stocks) s.ret.push(s.ret[s.ret.length - 1] || 0);
+  }
+  const idx = CURVE.dates.length - 1;
+  CURVE.port[idx] = round4((total / DATA.capital - 1) * 100);
+  for (const s of CURVE.stocks) {
+    const row = DATA.rows.find(r => r.code === s.code);
+    const v = vals[s.code];
+    if (row && v && isFinite(v.p) && v.p > 0) s.ret[idx] = round4((v.p / row.base_px - 1) * 100);
+  }
+  CURVE.asof = CURVE.dates[idx];
+  if (chartState.mode === 'daily') {
+    drawPortfolioChart(null);
+    drawStockChart(null);
+  }
+}
+
 function bindChartHover(cv, redraw) {
   if (!cv) return;
   cv.addEventListener('mousemove', ev => {
@@ -412,12 +598,15 @@ function bindChartHover(cv, redraw) {
 function setupCharts() {
   if (typeof CURVE === 'undefined' || !CURVE.dates || !CURVE.dates.length) return;
   setupStockChips();
+  setupTabs();
   const portCv = document.getElementById('portChart');
   const stockCv = document.getElementById('stockChart');
   bindChartHover(portCv, drawPortfolioChart);
   bindChartHover(stockCv, drawStockChart);
   drawPortfolioChart(null);
   drawStockChart(null);
+  loadMinuteData();
+  setInterval(loadMinuteData, 60000);
   window.addEventListener('resize', () => { drawPortfolioChart(null); drawStockChart(null); });
 }
 setupCharts();
