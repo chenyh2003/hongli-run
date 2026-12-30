@@ -912,8 +912,11 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 .alertrow em{{font-style:normal;color:#425466}}
 .alertrow.warn em{{color:#9a5b00}}
 .alertrow.danger em{{color:#b03a2e}}
-.main-grid{{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,.85fr);gap:16px;align-items:start;margin-top:8px}}
+.main-grid{{display:grid;grid-template-columns:minmax(0,890px) minmax(360px,1fr);gap:16px;align-items:start;justify-content:start;margin-top:8px}}
 .left-panel{{min-width:0;overflow-x:auto}}
+.footnotes{{margin-top:8px;color:#777;font-size:12px}}
+.footnotes summary{{cursor:pointer;color:#888;font-size:11px;user-select:none}}
+.footnotes p{{margin:6px 0}}
 .left-panel table{{min-width:860px;margin-top:0}}
 .chart-panel{{display:flex;flex-direction:column;gap:12px;position:sticky;top:16px}}
 .chart-tabs{{display:flex;gap:6px;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:5px}}
@@ -935,7 +938,7 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 .stock-chip.on{{font-weight:700}}
 .stock-legend{{font-size:11px;color:#555;line-height:1.6;min-height:16px;margin-bottom:2px}}
 .chart-note{{font-size:11px;color:#888;line-height:1.5;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px}}
-@media(max-width:1100px){{.main-grid{{grid-template-columns:1fr}}.chart-panel{{position:static;display:grid;grid-template-columns:1fr 1fr;align-content:start}}.chart-tabs,.zoom-tools,.chart-note{{grid-column:1 / -1}}}}
+@media(max-width:1280px){{.main-grid{{grid-template-columns:1fr}}.chart-panel{{position:static;display:grid;grid-template-columns:1fr 1fr;align-content:start}}.chart-tabs,.zoom-tools,.chart-note{{grid-column:1 / -1}}}}
 @media(max-width:760px){{.chart-panel{{grid-template-columns:1fr}}.chart-note{{grid-column:auto}}}}
 </style></head><body>
 <h1>红利完全体 B 等权</h1>
@@ -957,8 +960,7 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 <table><thead><tr><th>名称</th><th>代码</th><th>行业</th><th>目标%</th><th>当前%</th><th>Δ昨日</th><th>今日涨跌</th><th>今日贡献</th><th>价格</th><th>手数</th><th>市值(元)</th><th>累计盈亏</th></tr></thead>
 <tbody id="tb">{''.join(rows)}</tbody>
 <tfoot><tr><td colspan="3">合计（含现金）</td><td></td><td></td><td></td><td></td><td id="tcontrib">{pret:+.2f}%</td><td></td><td></td><td id="tmv">{value.sum():,.0f}</td><td id="tcum">{cum_pnl.sum():+,.0f}</td></tr></tfoot></table>
-<p style="color:#777">14只等权，目标权重各 7.14%；手数在 {BASE_DATE} 建仓日锁定（目标权重 × 100 万 ÷ 建仓价，向下取整到 100 股），之后不再平衡。</p>
-<p style="color:#777">当前% = 实时市值 ÷ 总资产；累计盈亏 = 市值 − 建仓成本；今日盈亏 = 股数 ×（现价 − 昨收）。数据源：腾讯实时行情。</p>
+<details class="footnotes"><summary>口径说明</summary><p>14只等权，目标权重各 7.14%；手数在 {BASE_DATE} 建仓日锁定（目标权重 × 100 万 ÷ 建仓价，向下取整到 100 股），之后不再平衡。</p><p>当前% = 实时市值 ÷ 总资产；累计盈亏 = 市值 − 建仓成本；今日盈亏 = 股数 ×（现价 − 昨收）。数据源：腾讯实时行情。</p></details>
 </div>
 <aside class="chart-panel">
 <div class="chart-tabs"><button type="button" class="chart-tab" data-mode="daily">日线</button><button type="button" class="chart-tab" data-mode="intraday">今日分时</button><button type="button" class="chart-tab on" data-mode="history">历史分时</button></div>
