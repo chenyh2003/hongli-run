@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """红利完全体 B 版 14 只等权持仓面板；建仓日锁定股数，盘中只更新价格。"""
 import json
+import re
 import urllib.request
 from pathlib import Path
 
@@ -136,6 +137,71 @@ def build_curves():
 
 CURVE = build_curves()
 
+
+def fetch_hist_kline(code):
+    sym = ("sh" if code.startswith("6") else "sz") + code
+    cb = "hist_" + sym
+    url = (
+        "https://quotes.sina.cn/cn/api/jsonp_v2.php/"
+        f"{cb}=/CN_MarketData.getKLineData?symbol={sym}&scale=15&ma=no&datalen=1023"
+    )
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Referer": "https://finance.sina.com.cn/",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            text = resp.read().decode("gbk", "ignore")
+        m = re.search(r"=\s*\((\[.*\])\)", text, re.S)
+        if not m:
+            return pd.Series(dtype=float)
+        rows = json.loads(m.group(1))
+        return pd.Series(
+            {pd.Timestamp(r["day"]): float(r["close"]) for r in rows if r.get("close")}
+        ).sort_index()
+    except Exception:
+        return pd.Series(dtype=float)
+
+
+def build_history_curves():
+    base_ts = pd.Timestamp(BASE_DATE + " 09:30")
+    frames = {}
+    for code in BASE.index:
+        s = fetch_hist_kline(code)
+        if len(s):
+            frames[code] = s[s.index >= base_ts]
+    if not frames:
+        return {"asof": "", "stamps": [], "port": [], "stocks": []}
+
+    P = pd.DataFrame(frames).sort_index()
+    P = P.reindex(columns=BASE.index).ffill().bfill()
+    P = P.fillna(base_px.reindex(P.columns))
+    if len(P) == 0:
+        return {"asof": "", "stamps": [], "port": [], "stocks": []}
+
+    total_value = P.mul(shares.reindex(BASE.index), axis=1).sum(axis=1) + cash
+    port = ((total_value / CAPITAL - 1) * 100).fillna(0.0)
+    stock_ret = ((P.divide(base_px.reindex(BASE.index), axis=1) - 1) * 100).fillna(0.0)
+    return {
+        "asof": P.index[-1].strftime("%m-%d %H:%M"),
+        "stamps": [d.strftime("%Y-%m-%d %H:%M") for d in P.index],
+        "port": [round(float(x), 4) for x in port],
+        "stocks": [
+            {
+                "code": code,
+                "name": str(BASE.at[code, "name"]),
+                "ret": [round(float(x), 4) for x in stock_ret[code]],
+            }
+            for code in BASE.index
+        ],
+    }
+
+
+HIST = build_history_curves()
+
 rows = []
 for _, r in T.iterrows():
     dcls = "up" if r["day_ret"] > 0 else ("down" if r["day_ret"] < 0 else "")
@@ -241,7 +307,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 """
 CHART_JS = r"""
 const CHART_COLORS = ['#1e8449','#c0392b','#2c7fb8','#8e44ad','#d35400','#16a085','#7f8c8d','#e67e22','#2c3e50','#c2185b','#00897b','#5d4037','#f39c12','#6a1b9a'];
-const chartState = {selected: new Set(), mode: 'intraday'};
+const chartState = {selected: new Set(), mode: 'history'};
 let INTRADAY = {date: '', times: [], port: [], stocks: [], asof: ''};
 let LAST_LIVE = null;
 let minuteLoading = false;
@@ -301,7 +367,7 @@ function xOf(box, i, n) {
 function yOf(box, v, lo, hi) {
   return box.y0 + (hi - v) / (hi - lo) * (box.y1 - box.y0);
 }
-function drawFrame(ctx, box, dates, lo, hi, intraday) {
+function drawFrame(ctx, box, dates, lo, hi, axis) {
   ctx.font = '11px Microsoft YaHei,sans-serif';
   ctx.textBaseline = 'middle';
   for (let i = 0; i <= 4; i++) {
@@ -329,7 +395,8 @@ function drawFrame(ctx, box, dates, lo, hi, intraday) {
   for (const idx of idxs) {
     const x = xOf(box, idx, n);
     ctx.textAlign = idx === 0 ? 'left' : (idx === n - 1 ? 'right' : 'center');
-    ctx.fillText(intraday ? dates[idx] : fmtDate(dates[idx]), x, box.y1 + 7);
+    const label = axis === 'time' ? dates[idx] : (axis === 'stamp' ? String(dates[idx]).slice(5, 16) : fmtDate(dates[idx]));
+    ctx.fillText(label, x, box.y1 + 7);
   }
 }
 function drawLine(ctx, box, vals, lo, hi, color, fill) {
@@ -389,12 +456,25 @@ function idxForEvent(cv, ev) {
 function hideTip(tip) { if (tip) tip.style.display = 'none'; }
 
 function currentSeries() {
+  if (chartState.mode === 'history') {
+    if (!HIST || !HIST.stamps || !HIST.stamps.length) return null;
+    return {dates: HIST.stamps, port: HIST.port, stocks: HIST.stocks, asof: HIST.asof, axis: 'stamp'};
+  }
   if (chartState.mode === 'intraday') {
     if (!INTRADAY || !INTRADAY.times.length) return null;
-    return {dates: INTRADAY.times, port: INTRADAY.port, stocks: INTRADAY.stocks, asof: INTRADAY.asof, intra: true, date: INTRADAY.date};
+    return {dates: INTRADAY.times, port: INTRADAY.port, stocks: INTRADAY.stocks, asof: INTRADAY.asof, axis: 'time'};
   }
   if (!CURVE || !CURVE.dates || !CURVE.dates.length) return null;
-  return {dates: CURVE.dates, port: CURVE.port, stocks: CURVE.stocks, asof: CURVE.asof, intra: false, date: ''};
+  return {dates: CURVE.dates, port: CURVE.port, stocks: CURVE.stocks, asof: CURVE.asof, axis: 'day'};
+}
+function seriesLabel(src, idx) {
+  if (src.axis === 'time') return (INTRADAY.date ? INTRADAY.date + ' ' : '') + src.dates[idx];
+  return src.dates[idx];
+}
+function noDataText(mode) {
+  if (mode === 'intraday') return '分时数据加载中...';
+  if (mode === 'history') return '历史分时暂无数据';
+  return '暂无曲线数据';
 }
 
 function drawPortfolioChart(hoverIdx) {
@@ -408,14 +488,14 @@ function drawPortfolioChart(hoverIdx) {
   if (!src || !src.port || !src.port.length) {
     c.ctx.fillStyle = '#999'; c.ctx.font = '12px Microsoft YaHei,sans-serif';
     c.ctx.textAlign = 'center';
-    c.ctx.fillText(chartState.mode === 'intraday' ? '分时数据加载中...' : '暂无曲线数据', c.w / 2, c.h / 2);
+    c.ctx.fillText(noDataText(chartState.mode), c.w / 2, c.h / 2);
     if (end) end.textContent = '';
     hideTip(tip);
     return;
   }
   const vals = src.port;
   const [lo, hi] = chartBounds([vals]);
-  drawFrame(c.ctx, box, src.dates, lo, hi, src.intra);
+  drawFrame(c.ctx, box, src.dates, lo, hi, src.axis);
   drawLine(c.ctx, box, vals, lo, hi, '#1e8449', true);
   if (end) {
     end.textContent = '至 ' + src.asof + '  ' + fmtPct(vals[vals.length - 1]);
@@ -427,7 +507,7 @@ function drawPortfolioChart(hoverIdx) {
     const idx = Math.max(0, Math.min(vals.length - 1, hoverIdx));
     hoverPoint(c.ctx, box, idx, vals, lo, hi, '#1e8449');
     if (tip) {
-      const label = src.intra ? (INTRADAY.date + ' ' + src.dates[idx]) : src.dates[idx];
+      const label = seriesLabel(src, idx);
       tip.innerHTML = '<b>' + label + '</b><br>累计收益 <b>' + fmtPct(vals[idx]) + '</b>';
       placeTip(tip, cv, idx, vals.length);
     }
@@ -459,20 +539,20 @@ function drawStockChart(hoverIdx) {
     c.ctx.fillStyle = '#999';
     c.ctx.font = '12px Microsoft YaHei,sans-serif';
     c.ctx.textAlign = 'center';
-    c.ctx.fillText(!src ? (chartState.mode === 'intraday' ? '分时数据加载中...' : '暂无曲线数据') : '选择个股查看曲线', c.w / 2, c.h / 2);
+    c.ctx.fillText(!src ? noDataText(chartState.mode) : '选择个股查看曲线', c.w / 2, c.h / 2);
     if (end) end.textContent = !src ? '' : '未选择';
     hideTip(tip);
     return;
   }
   const [lo, hi] = chartBounds(selected.map(s => s.ret));
-  drawFrame(c.ctx, box, src.dates, lo, hi, src.intra);
+  drawFrame(c.ctx, box, src.dates, lo, hi, src.axis);
   for (const s of selected) drawLine(c.ctx, box, s.ret, lo, hi, stockColor(s.code), false);
-  if (end) end.textContent = selected.length + '只 · ' + (src.intra ? '分时 ' : '') + src.asof;
+  if (end) end.textContent = selected.length + '只 · ' + (src.axis === 'time' ? '今日 ' : (src.axis === 'stamp' ? '历史 ' : '')) + src.asof;
   if (hoverIdx !== null && hoverIdx !== undefined && src.dates.length > 1) {
     const idx = Math.max(0, Math.min(src.dates.length - 1, hoverIdx));
     for (const s of selected) hoverPoint(c.ctx, box, idx, s.ret, lo, hi, stockColor(s.code));
     if (tip) {
-      const label = src.intra ? (INTRADAY.date + ' ' + src.dates[idx]) : src.dates[idx];
+      const label = seriesLabel(src, idx);
       tip.innerHTML = '<b>' + label + '</b><br>' + selected.map(s =>
         '<span style="color:' + stockColor(s.code) + '">●</span> ' + s.name + ' ' + fmtPct(s.ret[idx])
       ).join('<br>');
@@ -687,6 +767,7 @@ function setupCharts() {
   window.addEventListener('resize', () => { drawPortfolioChart(null); drawStockChart(null); });
 }
 setupCharts();
+
 """
 
 html = f"""<!doctype html><html><head><meta charset="utf-8"><title>红利完全体 B 等权</title>
@@ -756,7 +837,7 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 <p style="color:#777">当前% = 实时市值 ÷ 总资产；累计盈亏 = 市值 − 建仓成本；今日盈亏 = 股数 ×（现价 − 昨收）。数据源：腾讯实时行情。</p>
 </div>
 <aside class="chart-panel">
-<div class="chart-tabs"><button type="button" class="chart-tab on" data-mode="intraday">分时</button><button type="button" class="chart-tab" data-mode="daily">日线</button></div>
+<div class="chart-tabs"><button type="button" class="chart-tab" data-mode="daily">日线</button><button type="button" class="chart-tab" data-mode="intraday">今日分时</button><button type="button" class="chart-tab on" data-mode="history">历史分时</button></div>
 <section class="chart-card">
 <div class="chart-head"><h2>总收益曲线</h2><span id="portEnd"></span></div>
 <div class="chart-wrap"><canvas id="portChart"></canvas><div id="portTip" class="chart-tip"></div></div>
@@ -767,13 +848,14 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 <div class="stock-legend" id="stockLegend"></div>
 <div class="chart-wrap"><canvas id="stockChart"></canvas><div id="stockTip" class="chart-tip"></div></div>
 </section>
-<div class="chart-note">分时：当日1分钟线，累计收益从建仓日起算，每60秒刷新并随实时行情推进末点；日线：日线收盘，起点 {BASE_DATE}。<br>总收益按当前14只建仓股数+现金；个股为相对建仓日涨跌幅，可多选。<br>最新：<b id="curveAsof">{CURVE.get('asof', '')}</b></div>
+<div class="chart-note">历史分时：15分钟线，{BASE_DATE} 至最新；今日分时：1分钟线，60秒刷新并随实时行情推进末点；日线：日收盘。均为建仓日起累计收益。<br>总收益按当前14只建仓股数+现金；个股为相对建仓日涨跌幅，可多选。<br>最新：<b id="curveAsof">{HIST.get('asof', '')}</b></div>
 </aside>
 </div>
 <script src="alerts.js"></script>
 <script>
 const DATA = {json.dumps(DATA, ensure_ascii=False)};
 const CURVE = {json.dumps(CURVE, ensure_ascii=False)};
+const HIST = {json.dumps(HIST, ensure_ascii=False)};
 {JS}
 {CHART_JS}
 </script>
