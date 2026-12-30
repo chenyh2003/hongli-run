@@ -183,6 +183,9 @@ function apply() {
     vals[r.code] = {p, q, val, pval}; mv += val; prevMv += pval; dayPnl += r.shares * (p - q);
   }
   const total = mv + DATA.cash, prevTotal = prevMv + DATA.cash;
+  const qdate = tstr && tstr.length >= 8 ? tstr.slice(0,4) + '-' + tstr.slice(4,6) + '-' + tstr.slice(6,8) : '';
+  if (typeof updateCurveLive === 'function') updateCurveLive(total, vals, qdate);
+  if (typeof updateIntradayLive === 'function') updateIntradayLive(total, vals, qdate, tstr);
   const tb = document.getElementById('tb');
   for (const r of DATA.rows) {
     const x = vals[r.code], aw = x.val / total, paw = x.pval / prevTotal, dw = aw - paw;
@@ -238,7 +241,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 """
 CHART_JS = r"""
 const CHART_COLORS = ['#1e8449','#c0392b','#2c7fb8','#8e44ad','#d35400','#16a085','#7f8c8d','#e67e22','#2c3e50','#c2185b','#00897b','#5d4037','#f39c12','#6a1b9a'];
-const chartState = {selected: new Set()};
+const chartState = {selected: new Set(), mode: 'intraday'};
+let INTRADAY = {date: '', times: [], port: [], stocks: [], asof: ''};
+let LAST_LIVE = null;
+let minuteLoading = false;
 
 function chartColor(i) { return CHART_COLORS[i % CHART_COLORS.length]; }
 function stockColor(code) {
@@ -252,6 +258,12 @@ function fmtPct(v, digits) {
   return (n >= 0 ? '+' : '') + n.toFixed(d) + '%';
 }
 function fmtDate(s) { return String(s).slice(5); }
+function fmtMinute(t) { return String(t).slice(0, 2) + ':' + String(t).slice(2, 4); }
+function fmtDate8(s) {
+  const u = String(s);
+  return u.length >= 8 ? u.slice(0, 4) + '-' + u.slice(4, 6) + '-' + u.slice(6, 8) : '';
+}
+function round4(v) { return Math.round(Number(v) * 10000) / 10000; }
 
 function fitCanvas(cv) {
   const r = cv.getBoundingClientRect();
@@ -268,7 +280,7 @@ function fitCanvas(cv) {
   return {ctx, w, h, x0: 48, x1: w - 10, y0: 12, y1: h - 26};
 }
 function chartBounds(seriesList) {
-  let lo = 0, hi = 0;
+  let lo = Infinity, hi = -Infinity;
   for (const vals of seriesList) {
     for (const v of vals) {
       const n = Number(v);
@@ -277,7 +289,8 @@ function chartBounds(seriesList) {
       if (n > hi) hi = n;
     }
   }
-  if (hi - lo < 0.01) { lo -= 1; hi += 1; }
+  if (!isFinite(lo) || !isFinite(hi)) return [0, 1];
+  if (hi - lo < 0.01) { lo -= 0.5; hi += 0.5; }
   const pad = (hi - lo) * 0.12;
   return [lo - pad, hi + pad];
 }
@@ -288,7 +301,7 @@ function xOf(box, i, n) {
 function yOf(box, v, lo, hi) {
   return box.y0 + (hi - v) / (hi - lo) * (box.y1 - box.y0);
 }
-function drawFrame(ctx, box, dates, lo, hi) {
+function drawFrame(ctx, box, dates, lo, hi, intraday) {
   ctx.font = '11px Microsoft YaHei,sans-serif';
   ctx.textBaseline = 'middle';
   for (let i = 0; i <= 4; i++) {
@@ -316,7 +329,7 @@ function drawFrame(ctx, box, dates, lo, hi) {
   for (const idx of idxs) {
     const x = xOf(box, idx, n);
     ctx.textAlign = idx === 0 ? 'left' : (idx === n - 1 ? 'right' : 'center');
-    ctx.fillText(fmtDate(dates[idx]), x, box.y1 + 7);
+    ctx.fillText(intraday ? dates[idx] : fmtDate(dates[idx]), x, box.y1 + 7);
   }
 }
 function drawLine(ctx, box, vals, lo, hi, color, fill) {
@@ -368,12 +381,21 @@ function idxForEvent(cv, ev) {
   const w = Math.max(260, Math.round(r.width || 360));
   const x = ev.clientX - r.left;
   const x0 = 48, x1 = w - 10;
-  const n = (CURVE.dates || []).length;
+  const n = currentSeries() ? currentSeries().dates.length : 0;
   if (n < 1 || x < x0 - 8 || x > x1 + 8) return null;
   if (n === 1) return 0;
   return Math.max(0, Math.min(n - 1, Math.round((x - x0) / (x1 - x0) * (n - 1))));
 }
 function hideTip(tip) { if (tip) tip.style.display = 'none'; }
+
+function currentSeries() {
+  if (chartState.mode === 'intraday') {
+    if (!INTRADAY || !INTRADAY.times.length) return null;
+    return {dates: INTRADAY.times, port: INTRADAY.port, stocks: INTRADAY.stocks, asof: INTRADAY.asof, intra: true, date: INTRADAY.date};
+  }
+  if (!CURVE || !CURVE.dates || !CURVE.dates.length) return null;
+  return {dates: CURVE.dates, port: CURVE.port, stocks: CURVE.stocks, asof: CURVE.asof, intra: false, date: ''};
+}
 
 function drawPortfolioChart(hoverIdx) {
   const cv = document.getElementById('portChart');
@@ -382,26 +404,31 @@ function drawPortfolioChart(hoverIdx) {
   const box = {x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1};
   const tip = document.getElementById('portTip');
   const end = document.getElementById('portEnd');
-  if (!CURVE.dates || !CURVE.dates.length) {
+  const src = currentSeries();
+  if (!src || !src.port || !src.port.length) {
     c.ctx.fillStyle = '#999'; c.ctx.font = '12px Microsoft YaHei,sans-serif';
-    c.ctx.textAlign = 'center'; c.ctx.fillText('暂无曲线数据', c.w / 2, c.h / 2);
+    c.ctx.textAlign = 'center';
+    c.ctx.fillText(chartState.mode === 'intraday' ? '分时数据加载中...' : '暂无曲线数据', c.w / 2, c.h / 2);
     if (end) end.textContent = '';
     hideTip(tip);
     return;
   }
-  const vals = CURVE.port;
+  const vals = src.port;
   const [lo, hi] = chartBounds([vals]);
-  drawFrame(c.ctx, box, CURVE.dates, lo, hi);
+  drawFrame(c.ctx, box, src.dates, lo, hi, src.intra);
   drawLine(c.ctx, box, vals, lo, hi, '#1e8449', true);
   if (end) {
-    end.textContent = '至 ' + CURVE.asof + '  ' + fmtPct(vals[vals.length - 1]);
+    end.textContent = '至 ' + src.asof + '  ' + fmtPct(vals[vals.length - 1]);
     end.style.color = vals[vals.length - 1] >= 0 ? '#c0392b' : '#2c7fb8';
   }
+  const asof = document.getElementById('curveAsof');
+  if (asof) asof.textContent = src.asof;
   if (hoverIdx !== null && hoverIdx !== undefined && vals.length > 1) {
     const idx = Math.max(0, Math.min(vals.length - 1, hoverIdx));
     hoverPoint(c.ctx, box, idx, vals, lo, hi, '#1e8449');
     if (tip) {
-      tip.innerHTML = '<b>' + CURVE.dates[idx] + '</b><br>总收益 <b>' + fmtPct(vals[idx]) + '</b>';
+      const label = src.intra ? (INTRADAY.date + ' ' + src.dates[idx]) : src.dates[idx];
+      tip.innerHTML = '<b>' + label + '</b><br>累计收益 <b>' + fmtPct(vals[idx]) + '</b>';
       placeTip(tip, cv, idx, vals.length);
     }
   } else {
@@ -425,29 +452,31 @@ function drawStockChart(hoverIdx) {
   const box = {x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1};
   const tip = document.getElementById('stockTip');
   const end = document.getElementById('stockEnd');
-  const selected = (CURVE.stocks || []).filter(s => chartState.selected.has(s.code));
+  const src = currentSeries();
+  const selected = src ? (src.stocks || []).filter(s => chartState.selected.has(s.code)) : [];
   updateStockLegend(selected);
-  if (!CURVE.dates || !CURVE.dates.length || !selected.length) {
+  if (!src || !selected.length) {
     c.ctx.fillStyle = '#999';
     c.ctx.font = '12px Microsoft YaHei,sans-serif';
     c.ctx.textAlign = 'center';
-    c.ctx.fillText(selected.length ? '暂无曲线数据' : '选择个股查看曲线', c.w / 2, c.h / 2);
-    if (end) end.textContent = selected.length ? '' : '未选择';
+    c.ctx.fillText(!src ? (chartState.mode === 'intraday' ? '分时数据加载中...' : '暂无曲线数据') : '选择个股查看曲线', c.w / 2, c.h / 2);
+    if (end) end.textContent = !src ? '' : '未选择';
     hideTip(tip);
     return;
   }
   const [lo, hi] = chartBounds(selected.map(s => s.ret));
-  drawFrame(c.ctx, box, CURVE.dates, lo, hi);
+  drawFrame(c.ctx, box, src.dates, lo, hi, src.intra);
   for (const s of selected) drawLine(c.ctx, box, s.ret, lo, hi, stockColor(s.code), false);
-  if (end) end.textContent = selected.length + '只 · ' + CURVE.asof;
-  if (hoverIdx !== null && hoverIdx !== undefined && CURVE.dates.length > 1) {
-    const idx = Math.max(0, Math.min(CURVE.dates.length - 1, hoverIdx));
+  if (end) end.textContent = selected.length + '只 · ' + (src.intra ? '分时 ' : '') + src.asof;
+  if (hoverIdx !== null && hoverIdx !== undefined && src.dates.length > 1) {
+    const idx = Math.max(0, Math.min(src.dates.length - 1, hoverIdx));
     for (const s of selected) hoverPoint(c.ctx, box, idx, s.ret, lo, hi, stockColor(s.code));
     if (tip) {
-      tip.innerHTML = '<b>' + CURVE.dates[idx] + '</b><br>' + selected.map(s =>
+      const label = src.intra ? (INTRADAY.date + ' ' + src.dates[idx]) : src.dates[idx];
+      tip.innerHTML = '<b>' + label + '</b><br>' + selected.map(s =>
         '<span style="color:' + stockColor(s.code) + '">●</span> ' + s.name + ' ' + fmtPct(s.ret[idx])
       ).join('<br>');
-      placeTip(tip, cv, idx, CURVE.dates.length);
+      placeTip(tip, cv, idx, src.dates.length);
     }
   } else {
     hideTip(tip);
@@ -482,6 +511,159 @@ function setupStockChips() {
     drawStockChart(null);
   });
 }
+
+function setupTabs() {
+  const tabs = document.querySelectorAll('.chart-tab');
+  for (const b of tabs) {
+    b.addEventListener('click', () => {
+      chartState.mode = b.dataset.mode;
+      for (const t of tabs) t.classList.toggle('on', t.dataset.mode === chartState.mode);
+      if (chartState.mode === 'intraday' && (!INTRADAY || !INTRADAY.times.length)) loadMinuteData();
+      drawPortfolioChart(null);
+      drawStockChart(null);
+    });
+  }
+}
+
+function buildIntraday(results) {
+  const valid = results.filter(x => x.times && x.times.length);
+  if (!valid.length) return {date: '', times: [], port: [], stocks: [], asof: ''};
+  const date = (valid.find(x => x.date) || {}).date || '';
+  const timeSet = new Set();
+  for (const r of valid) for (const t of r.times) timeSet.add(t);
+  const times = [...timeSet].sort();
+  const prices = {};
+  for (const r of valid) {
+    const arr = times.map(t => r.rows[t]);
+    let first = arr.find(v => v !== undefined && v !== null);
+    if (first === undefined) first = null;
+    for (let i = 0; i < arr.length; i++) if (arr[i] === undefined || arr[i] === null) arr[i] = i ? arr[i - 1] : first;
+    for (let i = arr.length - 1; i >= 0; i--) if (arr[i] === undefined || arr[i] === null) arr[i] = i < arr.length - 1 ? arr[i + 1] : first;
+    prices[r.code] = arr;
+  }
+  const stocks = DATA.rows.map(row => {
+    let px = prices[row.code] || [];
+    if (!px.length) px = times.map(() => row.base_px);
+    return {
+      code: row.code,
+      name: row.name,
+      ret: px.map(p => p === null || p === undefined ? 0 : round4((p / row.base_px - 1) * 100)),
+    };
+  });
+  const port = times.map((t, i) => {
+    let total = DATA.cash;
+    for (const row of DATA.rows) {
+      const arr = prices[row.code];
+      const p = arr && arr[i] !== undefined && arr[i] !== null ? arr[i] : row.base_px;
+      total += row.shares * p;
+    }
+    return round4((total / DATA.capital - 1) * 100);
+  });
+  const last = times[times.length - 1];
+  return {
+    date,
+    times: times.map(fmtMinute),
+    port,
+    stocks,
+    asof: (date ? date.slice(5) + ' ' : '') + fmtMinute(last),
+  };
+}
+
+async function loadMinuteData() {
+  if (minuteLoading) return;
+  minuteLoading = true;
+  try {
+    const results = await Promise.all(DATA.rows.map(async row => {
+      const sym = SYM(row.code);
+      const url = 'https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=' + sym + '&_=' + Date.now();
+      try {
+        const res = await fetch(url, {cache: 'no-store'});
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const j = await res.json();
+        const d = j.data && j.data[sym] && j.data[sym].data;
+        if (!d) return {code: row.code, date: '', times: [], rows: {}};
+        const rows = {}, times = [];
+        for (const line of (d.data || [])) {
+          const p = String(line).trim().split(/\s+/);
+          const t = p[0], px = parseFloat(p[1]);
+          if (/^\d{4}$/.test(t) && isFinite(px) && px > 0 && rows[t] === undefined) {
+            rows[t] = px;
+            times.push(t);
+          }
+        }
+        return {code: row.code, date: fmtDate8(d.date), times, rows};
+      } catch (err) {
+        console.log('minute stock failed', row.code, err);
+        return {code: row.code, date: '', times: [], rows: {}};
+      }
+    }));
+    INTRADAY = buildIntraday(results);
+    if (LAST_LIVE && INTRADAY.times.length) {
+      updateIntradayLive(LAST_LIVE.total, LAST_LIVE.vals, LAST_LIVE.qdate, LAST_LIVE.tstr);
+    }
+    drawPortfolioChart(null);
+    drawStockChart(null);
+  } catch (e) {
+    console.log('minute fetch failed', e);
+    drawPortfolioChart(null);
+    drawStockChart(null);
+  } finally {
+    minuteLoading = false;
+  }
+}
+
+function updateIntradayLive(total, vals, qdate, tstr) {
+  LAST_LIVE = {total, vals, qdate, tstr};
+  if (!INTRADAY || !INTRADAY.times.length) return;
+  const d = qdate || INTRADAY.date;
+  if (d && INTRADAY.date && d !== INTRADAY.date) { loadMinuteData(); return; }
+  if (!tstr || tstr.length < 12) return;
+  const t = tstr.slice(8, 10) + ':' + tstr.slice(10, 12);
+  const last = INTRADAY.times[INTRADAY.times.length - 1];
+  if (t < last) return;
+  if (t > last) {
+    INTRADAY.times.push(t);
+    INTRADAY.port.push(0);
+    for (const s of INTRADAY.stocks) s.ret.push(s.ret[s.ret.length - 1] || 0);
+  }
+  const idx = INTRADAY.times.length - 1;
+  INTRADAY.port[idx] = round4((total / DATA.capital - 1) * 100);
+  for (const s of INTRADAY.stocks) {
+    const row = DATA.rows.find(r => r.code === s.code);
+    const v = vals[s.code];
+    if (row && v && isFinite(v.p) && v.p > 0) s.ret[idx] = round4((v.p / row.base_px - 1) * 100);
+  }
+  INTRADAY.asof = (INTRADAY.date ? INTRADAY.date.slice(5) + ' ' : '') + t;
+  if (chartState.mode === 'intraday') {
+    drawPortfolioChart(null);
+    drawStockChart(null);
+  }
+}
+
+function updateCurveLive(total, vals, qdate) {
+  if (!CURVE || !CURVE.dates || !CURVE.dates.length) return;
+  const lastDate = CURVE.dates[CURVE.dates.length - 1];
+  const d = qdate || lastDate;
+  if (d < lastDate) return;
+  if (d > lastDate) {
+    CURVE.dates.push(d);
+    CURVE.port.push(0);
+    for (const s of CURVE.stocks) s.ret.push(s.ret[s.ret.length - 1] || 0);
+  }
+  const idx = CURVE.dates.length - 1;
+  CURVE.port[idx] = round4((total / DATA.capital - 1) * 100);
+  for (const s of CURVE.stocks) {
+    const row = DATA.rows.find(r => r.code === s.code);
+    const v = vals[s.code];
+    if (row && v && isFinite(v.p) && v.p > 0) s.ret[idx] = round4((v.p / row.base_px - 1) * 100);
+  }
+  CURVE.asof = CURVE.dates[idx];
+  if (chartState.mode === 'daily') {
+    drawPortfolioChart(null);
+    drawStockChart(null);
+  }
+}
+
 function bindChartHover(cv, redraw) {
   if (!cv) return;
   cv.addEventListener('mousemove', ev => {
@@ -493,16 +675,20 @@ function bindChartHover(cv, redraw) {
 function setupCharts() {
   if (typeof CURVE === 'undefined' || !CURVE.dates || !CURVE.dates.length) return;
   setupStockChips();
+  setupTabs();
   const portCv = document.getElementById('portChart');
   const stockCv = document.getElementById('stockChart');
   bindChartHover(portCv, drawPortfolioChart);
   bindChartHover(stockCv, drawStockChart);
   drawPortfolioChart(null);
   drawStockChart(null);
+  loadMinuteData();
+  setInterval(loadMinuteData, 60000);
   window.addEventListener('resize', () => { drawPortfolioChart(null); drawStockChart(null); });
 }
 setupCharts();
 """
+
 html = f"""<!doctype html><html><head><meta charset="utf-8"><title>红利完全体 B 等权</title>
 <style>
 body{{font-family:Microsoft YaHei,sans-serif;margin:24px;color:#222;background:#fafafa}}
@@ -529,6 +715,9 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 .left-panel{{min-width:0;overflow-x:auto}}
 .left-panel table{{min-width:860px;margin-top:0}}
 .chart-panel{{display:flex;flex-direction:column;gap:12px;position:sticky;top:16px}}
+.chart-tabs{{display:flex;gap:6px;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:5px}}
+.chart-tab{{border:0;background:transparent;color:#666;padding:4px 12px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit}}
+.chart-tab.on{{background:#1e8449;color:#fff;font-weight:700}}
 .chart-card{{background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:12px}}
 .chart-head{{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px}}
 .chart-head h2{{font-size:14px;margin:0}}
@@ -541,7 +730,7 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 .stock-chip.on{{font-weight:700}}
 .stock-legend{{font-size:11px;color:#555;line-height:1.6;min-height:16px;margin-bottom:2px}}
 .chart-note{{font-size:11px;color:#888;line-height:1.5;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px}}
-@media(max-width:1100px){{.main-grid{{grid-template-columns:1fr}}.chart-panel{{position:static;display:grid;grid-template-columns:1fr 1fr}}.chart-note{{grid-column:1 / -1}}}}
+@media(max-width:1100px){{.main-grid{{grid-template-columns:1fr}}.chart-panel{{position:static;display:grid;grid-template-columns:1fr 1fr;align-content:start}}.chart-tabs,.chart-note{{grid-column:1 / -1}}}}
 @media(max-width:760px){{.chart-panel{{grid-template-columns:1fr}}.chart-note{{grid-column:auto}}}}
 </style></head><body>
 <h1>红利完全体 B 等权</h1>
@@ -567,6 +756,7 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 <p style="color:#777">当前% = 实时市值 ÷ 总资产；累计盈亏 = 市值 − 建仓成本；今日盈亏 = 股数 ×（现价 − 昨收）。数据源：腾讯实时行情。</p>
 </div>
 <aside class="chart-panel">
+<div class="chart-tabs"><button type="button" class="chart-tab on" data-mode="intraday">分时</button><button type="button" class="chart-tab" data-mode="daily">日线</button></div>
 <section class="chart-card">
 <div class="chart-head"><h2>总收益曲线</h2><span id="portEnd"></span></div>
 <div class="chart-wrap"><canvas id="portChart"></canvas><div id="portTip" class="chart-tip"></div></div>
@@ -577,7 +767,7 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 <div class="stock-legend" id="stockLegend"></div>
 <div class="chart-wrap"><canvas id="stockChart"></canvas><div id="stockTip" class="chart-tip"></div></div>
 </section>
-<div class="chart-note">曲线为日线收盘口径，起点 {BASE_DATE}；总收益按当前14只建仓股数+现金计算；个股为收盘价相对建仓日涨跌幅，可多选。<br>曲线最新数据日：<b id="curveAsof">{CURVE.get('asof', '')}</b></div>
+<div class="chart-note">分时：当日1分钟线，累计收益从建仓日起算，每60秒刷新并随实时行情推进末点；日线：日线收盘，起点 {BASE_DATE}。<br>总收益按当前14只建仓股数+现金；个股为相对建仓日涨跌幅，可多选。<br>最新：<b id="curveAsof">{CURVE.get('asof', '')}</b></div>
 </aside>
 </div>
 <script src="alerts.js"></script>
