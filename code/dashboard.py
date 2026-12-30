@@ -308,6 +308,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 CHART_JS = r"""
 const CHART_COLORS = ['#1e8449','#c0392b','#2c7fb8','#8e44ad','#d35400','#16a085','#7f8c8d','#e67e22','#2c3e50','#c2185b','#00897b','#5d4037','#f39c12','#6a1b9a'];
 const chartState = {selected: new Set(), mode: 'history'};
+const zoomMap = {};
+let dragState = null;
 let INTRADAY = {date: '', times: [], port: [], stocks: [], asof: ''};
 let LAST_LIVE = null;
 let minuteLoading = false;
@@ -367,7 +369,7 @@ function xOf(box, i, n) {
 function yOf(box, v, lo, hi) {
   return box.y0 + (hi - v) / (hi - lo) * (box.y1 - box.y0);
 }
-function drawFrame(ctx, box, dates, lo, hi, axis) {
+function drawFrame(ctx, box, dates, lo, hi, axis, start, end) {
   ctx.font = '11px Microsoft YaHei,sans-serif';
   ctx.textBaseline = 'middle';
   for (let i = 0; i <= 4; i++) {
@@ -387,27 +389,28 @@ function drawFrame(ctx, box, dates, lo, hi, axis) {
     ctx.beginPath(); ctx.moveTo(box.x0, zy); ctx.lineTo(box.x1, zy); ctx.stroke();
     ctx.restore();
   }
-  const n = dates.length;
-  if (!n) return;
-  const idxs = [...new Set([0, Math.round((n - 1) / 3), Math.round(2 * (n - 1) / 3), n - 1])];
+  const count = end - start + 1;
+  if (count <= 0) return;
+  const idxs = [...new Set([start, start + Math.round((count - 1) / 3), start + Math.round(2 * (count - 1) / 3), end])];
   ctx.fillStyle = '#888';
   ctx.textBaseline = 'top';
   for (const idx of idxs) {
-    const x = xOf(box, idx, n);
-    ctx.textAlign = idx === 0 ? 'left' : (idx === n - 1 ? 'right' : 'center');
+    const x = xOf(box, idx - start, count);
+    ctx.textAlign = idx === start ? 'left' : (idx === end ? 'right' : 'center');
     const label = axis === 'time' ? dates[idx] : (axis === 'stamp' ? String(dates[idx]).slice(5, 16) : fmtDate(dates[idx]));
     ctx.fillText(label, x, box.y1 + 7);
   }
 }
-function drawLine(ctx, box, vals, lo, hi, color, fill) {
-  const n = vals.length;
-  if (!n) return;
+function drawLine(ctx, box, vals, lo, hi, color, fill, start, end) {
+  const n = end - start + 1;
+  if (n <= 0) return;
   const x = i => xOf(box, i, n);
   const y = v => yOf(box, v, lo, hi);
+  const val = i => vals[start + i];
   if (fill) {
     ctx.beginPath();
-    ctx.moveTo(x(0), y(vals[0]));
-    for (let i = 1; i < n; i++) ctx.lineTo(x(i), y(vals[i]));
+    ctx.moveTo(x(0), y(val(0)));
+    for (let i = 1; i < n; i++) ctx.lineTo(x(i), y(val(i)));
     ctx.lineTo(x(n - 1), y(0));
     ctx.lineTo(x(0), y(0));
     ctx.closePath();
@@ -415,17 +418,17 @@ function drawLine(ctx, box, vals, lo, hi, color, fill) {
     ctx.fill();
   }
   ctx.beginPath();
-  ctx.moveTo(x(0), y(vals[0]));
-  for (let i = 1; i < n; i++) ctx.lineTo(x(i), y(vals[i]));
+  ctx.moveTo(x(0), y(val(0)));
+  for (let i = 1; i < n; i++) ctx.lineTo(x(i), y(val(i)));
   ctx.strokeStyle = color;
   ctx.lineWidth = 1.8;
   ctx.lineJoin = 'round';
   ctx.stroke();
 }
-function hoverPoint(ctx, box, idx, vals, lo, hi, color) {
-  const n = vals.length;
-  if (!n) return;
-  const x = xOf(box, idx, n), y = yOf(box, vals[idx], lo, hi);
+function hoverPoint(ctx, box, idx, vals, lo, hi, color, start, end) {
+  const n = end - start + 1;
+  if (n <= 0) return;
+  const x = xOf(box, idx - start, n), y = yOf(box, vals[idx], lo, hi);
   ctx.strokeStyle = '#c9c9c9';
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(x, box.y0); ctx.lineTo(x, box.y1); ctx.stroke();
@@ -435,23 +438,27 @@ function hoverPoint(ctx, box, idx, vals, lo, hi, color) {
   ctx.lineWidth = 2;
   ctx.stroke();
 }
-function placeTip(tip, cv, idx, n) {
+function placeTip(tip, cv, idx, n, start, end) {
   if (!tip || idx === null || n <= 1) return;
   const r = cv.getBoundingClientRect();
-  const x = 48 + (r.width - 58) * idx / (n - 1);
+  const frac = (idx - start) / Math.max(1, end - start);
+  const x = 48 + (r.width - 58) * frac;
   tip.style.left = Math.min(Math.max(4, x + 8), Math.max(4, r.width - 180)) + 'px';
   tip.style.top = '6px';
   tip.style.display = 'block';
 }
 function idxForEvent(cv, ev) {
+  const src = currentSeries();
+  if (!src) return null;
   const r = cv.getBoundingClientRect();
   const w = Math.max(260, Math.round(r.width || 360));
   const x = ev.clientX - r.left;
   const x0 = 48, x1 = w - 10;
-  const n = currentSeries() ? currentSeries().dates.length : 0;
+  const n = src.dates.length;
   if (n < 1 || x < x0 - 8 || x > x1 + 8) return null;
   if (n === 1) return 0;
-  return Math.max(0, Math.min(n - 1, Math.round((x - x0) / (x1 - x0) * (n - 1))));
+  const z = zoomStateFor(chartState.mode, n);
+  return Math.max(z.start, Math.min(z.end, Math.round(z.start + (x - x0) / (x1 - x0) * (z.end - z.start))));
 }
 function hideTip(tip) { if (tip) tip.style.display = 'none'; }
 
@@ -476,6 +483,51 @@ function noDataText(mode) {
   if (mode === 'history') return '历史分时暂无数据';
   return '暂无曲线数据';
 }
+function zoomStateFor(mode, n) {
+  let z = zoomMap[mode];
+  if (!z) {
+    z = {start: 0, end: n - 1, follow: true};
+    zoomMap[mode] = z;
+  }
+  if (z.follow) { z.start = 0; z.end = n - 1; }
+  z.end = Math.max(0, Math.min(z.end, n - 1));
+  z.start = Math.max(0, Math.min(z.start, z.end));
+  return z;
+}
+function resetZoomState() {
+  const src = currentSeries();
+  if (!src) return;
+  const z = zoomStateFor(chartState.mode, src.dates.length);
+  z.start = 0;
+  z.end = src.dates.length - 1;
+  z.follow = true;
+}
+function zoomCurrent(factor, anchorIdx) {
+  const src = currentSeries();
+  if (!src) return;
+  const n = src.dates.length;
+  if (n < 2) return;
+  const z = zoomStateFor(chartState.mode, n);
+  const span = z.end - z.start + 1;
+  const newSpan = Math.max(12, Math.min(n, Math.round(span * factor)));
+  if (newSpan >= n) {
+    z.start = 0;
+    z.end = n - 1;
+    z.follow = true;
+  } else {
+    const anchor = anchorIdx === null || anchorIdx === undefined
+      ? Math.round((z.start + z.end) / 2)
+      : Math.max(z.start, Math.min(z.end, anchorIdx));
+    const frac = (anchor - z.start) / Math.max(1, span - 1);
+    let ns = Math.round(anchor - frac * (newSpan - 1));
+    ns = Math.max(0, Math.min(n - newSpan, ns));
+    z.start = ns;
+    z.end = ns + newSpan - 1;
+    z.follow = false;
+  }
+  drawPortfolioChart(null);
+  drawStockChart(null);
+}
 
 function drawPortfolioChart(hoverIdx) {
   const cv = document.getElementById('portChart');
@@ -494,9 +546,10 @@ function drawPortfolioChart(hoverIdx) {
     return;
   }
   const vals = src.port;
-  const [lo, hi] = chartBounds([vals]);
-  drawFrame(c.ctx, box, src.dates, lo, hi, src.axis);
-  drawLine(c.ctx, box, vals, lo, hi, '#1e8449', true);
+  const z = zoomStateFor(chartState.mode, src.dates.length);
+  const [lo, hi] = chartBounds([vals.slice(z.start, z.end + 1)]);
+  drawFrame(c.ctx, box, src.dates, lo, hi, src.axis, z.start, z.end);
+  drawLine(c.ctx, box, vals, lo, hi, '#1e8449', true, z.start, z.end);
   if (end) {
     end.textContent = '至 ' + src.asof + '  ' + fmtPct(vals[vals.length - 1]);
     end.style.color = vals[vals.length - 1] >= 0 ? '#c0392b' : '#2c7fb8';
@@ -504,12 +557,12 @@ function drawPortfolioChart(hoverIdx) {
   const asof = document.getElementById('curveAsof');
   if (asof) asof.textContent = src.asof;
   if (hoverIdx !== null && hoverIdx !== undefined && vals.length > 1) {
-    const idx = Math.max(0, Math.min(vals.length - 1, hoverIdx));
-    hoverPoint(c.ctx, box, idx, vals, lo, hi, '#1e8449');
+    const idx = Math.max(z.start, Math.min(z.end, hoverIdx));
+    hoverPoint(c.ctx, box, idx, vals, lo, hi, '#1e8449', z.start, z.end);
     if (tip) {
       const label = seriesLabel(src, idx);
       tip.innerHTML = '<b>' + label + '</b><br>累计收益 <b>' + fmtPct(vals[idx]) + '</b>';
-      placeTip(tip, cv, idx, vals.length);
+      placeTip(tip, cv, idx, vals.length, z.start, z.end);
     }
   } else {
     hideTip(tip);
@@ -544,19 +597,20 @@ function drawStockChart(hoverIdx) {
     hideTip(tip);
     return;
   }
-  const [lo, hi] = chartBounds(selected.map(s => s.ret));
-  drawFrame(c.ctx, box, src.dates, lo, hi, src.axis);
-  for (const s of selected) drawLine(c.ctx, box, s.ret, lo, hi, stockColor(s.code), false);
+  const z = zoomStateFor(chartState.mode, src.dates.length);
+  const [lo, hi] = chartBounds(selected.map(s => s.ret.slice(z.start, z.end + 1)));
+  drawFrame(c.ctx, box, src.dates, lo, hi, src.axis, z.start, z.end);
+  for (const s of selected) drawLine(c.ctx, box, s.ret, lo, hi, stockColor(s.code), false, z.start, z.end);
   if (end) end.textContent = selected.length + '只 · ' + (src.axis === 'time' ? '今日 ' : (src.axis === 'stamp' ? '历史 ' : '')) + src.asof;
   if (hoverIdx !== null && hoverIdx !== undefined && src.dates.length > 1) {
-    const idx = Math.max(0, Math.min(src.dates.length - 1, hoverIdx));
-    for (const s of selected) hoverPoint(c.ctx, box, idx, s.ret, lo, hi, stockColor(s.code));
+    const idx = Math.max(z.start, Math.min(z.end, hoverIdx));
+    for (const s of selected) hoverPoint(c.ctx, box, idx, s.ret, lo, hi, stockColor(s.code), z.start, z.end);
     if (tip) {
       const label = seriesLabel(src, idx);
       tip.innerHTML = '<b>' + label + '</b><br>' + selected.map(s =>
         '<span style="color:' + stockColor(s.code) + '">●</span> ' + s.name + ' ' + fmtPct(s.ret[idx])
       ).join('<br>');
-      placeTip(tip, cv, idx, src.dates.length);
+      placeTip(tip, cv, idx, src.dates.length, z.start, z.end);
     }
   } else {
     hideTip(tip);
@@ -747,15 +801,81 @@ function updateCurveLive(total, vals, qdate) {
 function bindChartHover(cv, redraw) {
   if (!cv) return;
   cv.addEventListener('mousemove', ev => {
+    if (dragState) return;
     const idx = idxForEvent(cv, ev);
     if (idx !== null) redraw(idx);
   });
-  cv.addEventListener('mouseleave', () => redraw(null));
+  cv.addEventListener('mouseleave', () => { if (!dragState) redraw(null); });
+}
+function setupZoomControls() {
+  const zin = document.getElementById('zoomIn');
+  const zout = document.getElementById('zoomOut');
+  const zreset = document.getElementById('zoomReset');
+  if (zin) zin.addEventListener('click', () => zoomCurrent(0.8, null));
+  if (zout) zout.addEventListener('click', () => zoomCurrent(1.25, null));
+  if (zreset) zreset.addEventListener('click', () => {
+    resetZoomState();
+    drawPortfolioChart(null);
+    drawStockChart(null);
+  });
+  const portCv = document.getElementById('portChart');
+  const stockCv = document.getElementById('stockChart');
+  for (const cv of [portCv, stockCv]) {
+    if (!cv) continue;
+    cv.addEventListener('wheel', ev => {
+      const src = currentSeries();
+      if (!src) return;
+      ev.preventDefault();
+      const idx = idxForEvent(cv, ev);
+      zoomCurrent(ev.deltaY < 0 ? 0.8 : 1.25, idx);
+    }, {passive: false});
+    cv.addEventListener('dblclick', () => {
+      resetZoomState();
+      drawPortfolioChart(null);
+      drawStockChart(null);
+    });
+    cv.addEventListener('mousedown', ev => {
+      const src = currentSeries();
+      if (!src) return;
+      const n = src.dates.length;
+      const z = zoomStateFor(chartState.mode, n);
+      if (z.end - z.start + 1 >= n) return;
+      dragState = {cv, x: ev.clientX, start: z.start, end: z.end, mode: chartState.mode};
+      cv.style.cursor = 'grabbing';
+      ev.preventDefault();
+    });
+  }
+  window.addEventListener('mousemove', ev => {
+    if (!dragState) return;
+    const src = currentSeries();
+    if (!src || chartState.mode !== dragState.mode) return;
+    const n = src.dates.length;
+    const z = zoomStateFor(chartState.mode, n);
+    const span = dragState.end - dragState.start;
+    const rect = dragState.cv.getBoundingClientRect();
+    const shift = Math.round((ev.clientX - dragState.x) / Math.max(1, rect.width - 58) * span);
+    const ns = Math.max(0, Math.min(n - 1 - span, dragState.start - shift));
+    z.start = ns;
+    z.end = ns + span;
+    z.follow = false;
+    dragState.x = ev.clientX;
+    dragState.start = ns;
+    dragState.end = ns + span;
+    drawPortfolioChart(null);
+    drawStockChart(null);
+  });
+  window.addEventListener('mouseup', () => {
+    if (dragState) {
+      dragState.cv.style.cursor = '';
+      dragState = null;
+    }
+  });
 }
 function setupCharts() {
   if (typeof CURVE === 'undefined' || !CURVE.dates || !CURVE.dates.length) return;
   setupStockChips();
   setupTabs();
+  setupZoomControls();
   const portCv = document.getElementById('portChart');
   const stockCv = document.getElementById('stockChart');
   bindChartHover(portCv, drawPortfolioChart);
@@ -799,6 +919,10 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 .chart-tabs{{display:flex;gap:6px;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:5px}}
 .chart-tab{{border:0;background:transparent;color:#666;padding:4px 12px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit}}
 .chart-tab.on{{background:#1e8449;color:#fff;font-weight:700}}
+.zoom-tools{{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:5px 8px;font-size:11px;color:#777;flex-wrap:wrap}}
+.zoom-btn{{border:1px solid #d8d8d0;background:#fff;border-radius:6px;padding:2px 9px;font-size:11px;cursor:pointer;font-family:inherit;color:#444}}
+.zoom-btn:hover{{background:#f4f8f5}}
+.zoom-hint{{margin-left:auto;color:#999}}
 .chart-card{{background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:12px}}
 .chart-head{{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px}}
 .chart-head h2{{font-size:14px;margin:0}}
@@ -811,7 +935,7 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 .stock-chip.on{{font-weight:700}}
 .stock-legend{{font-size:11px;color:#555;line-height:1.6;min-height:16px;margin-bottom:2px}}
 .chart-note{{font-size:11px;color:#888;line-height:1.5;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px}}
-@media(max-width:1100px){{.main-grid{{grid-template-columns:1fr}}.chart-panel{{position:static;display:grid;grid-template-columns:1fr 1fr;align-content:start}}.chart-tabs,.chart-note{{grid-column:1 / -1}}}}
+@media(max-width:1100px){{.main-grid{{grid-template-columns:1fr}}.chart-panel{{position:static;display:grid;grid-template-columns:1fr 1fr;align-content:start}}.chart-tabs,.zoom-tools,.chart-note{{grid-column:1 / -1}}}}
 @media(max-width:760px){{.chart-panel{{grid-template-columns:1fr}}.chart-note{{grid-column:auto}}}}
 </style></head><body>
 <h1>红利完全体 B 等权</h1>
@@ -838,6 +962,7 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 </div>
 <aside class="chart-panel">
 <div class="chart-tabs"><button type="button" class="chart-tab" data-mode="daily">日线</button><button type="button" class="chart-tab" data-mode="intraday">今日分时</button><button type="button" class="chart-tab on" data-mode="history">历史分时</button></div>
+<div class="zoom-tools"><span>缩放</span><button type="button" class="zoom-btn" id="zoomOut" title="缩小">－</button><button type="button" class="zoom-btn" id="zoomIn" title="放大">＋</button><button type="button" class="zoom-btn" id="zoomReset" title="重置">重置</button><span class="zoom-hint">滚轮缩放 · 拖拽平移 · 双击重置</span></div>
 <section class="chart-card">
 <div class="chart-head"><h2>总收益曲线</h2><span id="portEnd"></span></div>
 <div class="chart-wrap"><canvas id="portChart"></canvas><div id="portTip" class="chart-tip"></div></div>
@@ -848,7 +973,7 @@ tfoot td{{background:#f7f7f7;font-weight:bold}} #st{{color:#777;font-size:12px;m
 <div class="stock-legend" id="stockLegend"></div>
 <div class="chart-wrap"><canvas id="stockChart"></canvas><div id="stockTip" class="chart-tip"></div></div>
 </section>
-<div class="chart-note">历史分时：15分钟线，{BASE_DATE} 至最新；今日分时：1分钟线，60秒刷新并随实时行情推进末点；日线：日收盘。均为建仓日起累计收益。<br>总收益按当前14只建仓股数+现金；个股为相对建仓日涨跌幅，可多选。<br>最新：<b id="curveAsof">{HIST.get('asof', '')}</b></div>
+<div class="chart-note">历史分时：15分钟线，{BASE_DATE} 至最新；今日分时：1分钟线，60秒刷新并随实时行情推进末点；日线：日收盘。均为建仓日起累计收益；滚轮缩放、拖拽平移、双击重置。<br>总收益按当前14只建仓股数+现金；个股为相对建仓日涨跌幅，可多选。<br>最新：<b id="curveAsof">{HIST.get('asof', '')}</b></div>
 </aside>
 </div>
 <script src="alerts.js"></script>
